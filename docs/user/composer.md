@@ -1,24 +1,24 @@
 # Messages and context
 
-Give the agent a task in the composer. Add files, quote a previous response, or
+Give the agent a task in the message box. Add files, quote a previous response, or
 include a skill when the task needs more context.
 
-Messages can contain up to 120,000 characters. Longer drafts stay in the composer
+Messages can contain up to 120,000 characters. Longer drafts stay in the message box
 so you can shorten them or split them into several messages.
 
 Pasting 32 KiB or more of text adds that fragment as a text-file attachment so
 the agent can inspect it without filling the model context. A smaller paste also
 becomes an attachment when inserting it would exceed the message limit. On a
 hardware keyboard, use `Cmd+Shift+V` on Apple devices or `Ctrl+Shift+V` elsewhere
-to keep a large paste editable in the composer instead.
+to keep a large paste editable in the message box instead.
 
 ## Prompt prediction
 
-The composer uses the current conversation to suggest an explicitly recommended
+The message box uses the current conversation to suggest an explicitly recommended
 reply or a relevant past prompt as muted text. Local Scribe history and earlier
-prompts in this thread supply completions as you type. Generic acknowledgements
+prompts in this chat supply completions as you type. Generic acknowledgements
 such as "yes" are excluded. If the conversation gives no relevant suggestion,
-the empty composer stays blank. Suggestions pause while the agent is working.
+the empty message box stays blank. Suggestions pause while the agent is working.
 Press Tab to accept or Escape to dismiss until you edit the draft.
 Suggestions never send a message. Disable **Message prediction** in Settings > Chats.
 Suggestions currently appear only in a single plain paragraph, outside command menus.
@@ -30,7 +30,7 @@ list of agent-app prompts reaches connected clients with file-read permission.
 
 ## Formatting
 
-The composer writes Markdown and shows it styled as you type. Markers such as
+The message box writes Markdown and shows it styled as you type. Markers such as
 `**` stay in the text and show beside the styled words when your cursor is on
 them. Lines starting with `- `, `1. `, `- [ ] `, `> `, `# ` or `---` become lists,
 task lists, quotes, headings and rules. ` ``` ` followed by Enter opens a code
@@ -58,7 +58,7 @@ Uploads begin when you add an attachment. All uploads must finish before the
 message can send. Retry or remove a failed upload. On web and desktop, reloading
 before an upload finishes requires you to attach that file again.
 
-You can drag or paste images into the web or desktop composer. HEIC and HEIF
+You can drag or paste images into the web or desktop message box. HEIC and HEIF
 photos are converted to JPEG there and when selected from the mobile photo
 library. Photos over the image limit are also resized to fit. On mobile, you can
 also send files to Leonidas through another app's system share sheet.
@@ -70,7 +70,7 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 On web and desktop, choose **Settings > Chats > Sending during a reply** to queue
 new messages for a later turn or steer the running turn immediately. The setting
 applies to this client. Already queued messages keep their place. Queued messages
-are saved on the server and can be edited, reordered, or removed above the composer.
+are saved on the server and can be edited, reordered, or removed above the message box.
 When Enter sends, `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux uses
 the opposite action: it steers when your default is Queue and queues when your
 default is Steer.
@@ -81,11 +81,11 @@ applies only to multiline messages when you choose the multiline send option.
 Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to send
 the oldest queued message as a steer. This leaves the current draft intact and
 requires an active turn that supports steering. If that shortcut sends the opposite
-action for your draft, move focus outside the composer to steer the queued message. Change
+action for your draft, move focus outside the message box to steer the queued message. Change
 `thread.steerQueuedMessage` in **Settings > Shortcuts** to use another shortcut.
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the
-start of the composer to edit the most recently queued message. Change
+start of the message box to edit the most recently queued message. Change
 `thread.editQueuedMessage` to use another shortcut.
 
 Mobile has the same choice under **Settings > Follow-ups**. While a turn is
@@ -123,7 +123,7 @@ instance:
 
 ## Model defaults
 
-Leonidas remembers your provider, model, and model options for new threads. A
+Leonidas remembers your provider, model, and model options for new chats. A
 project's configured model takes precedence. Resetting that project setting
 returns to the remembered selection.
 
@@ -132,7 +132,7 @@ Leaving reasoning level or service tier unset uses the provider's own configurat
 ## Quote an assistant response
 
 On web and desktop, select text within one assistant response and choose
-**Cite in composer**. You can add a comment about the quote and write instructions
+**Cite in message box**. You can add a comment about the quote and write instructions
 around it.
 
 Select the quote in a draft or sent message to return to its source. If the source
@@ -150,13 +150,13 @@ navigate to their sources.
 
 ## Recall a sent prompt
 
-Press `ArrowUp` in an empty composer to bring back the last prompt you sent in this thread. Press
+Press `ArrowUp` in an empty message box to bring back the last prompt you sent in this chat. Press
 `ArrowUp` again to go further back, and `ArrowDown` to come forward. Moving forward past the newest
-prompt clears the composer. Recall walks the prompts loaded in the thread. Attachments, terminal
+prompt clears the message box. Recall walks the prompts loaded in the chat. Attachments, terminal
 context, and other extras from the original message are not restored, only the text you typed. A
-composer that holds an attachment or a picked element does not count as empty.
+message box that holds an attachment or a picked element does not count as empty.
 
-When the composer has text, the arrow keys move the caret as usual. Recall takes over only while
+When the message box has text, the arrow keys move the caret as usual. Recall takes over only while
 the text is an unedited recalled prompt, with the caret on the first visual line for `ArrowUp` or
 the last visual line for `ArrowDown`, counting wrapped lines. Editing a recalled prompt turns it
 into a normal draft.
@@ -167,27 +167,27 @@ On web and desktop, choose **Edit from here** beneath a sent message to rewind
 the conversation to before that message. Choose **Revert and keep changes** to
 leave workspace files as they are, or **Revert files too** to put the workspace back
 to its checkpoint from before that message. That also undoes edits you made yourself.
-File restore is only offered for threads running in a worktree, and it is
-refused when another thread or agent session also uses that directory, a folder
+File restore is only offered for chats running in a worktree, and it is
+refused when another chat or agent session also uses that directory, a folder
 inside it, or a folder that contains it, since
-restoring would erase their changes. A thread that works in the project directory
-rewinds the conversation only. The selected prompt and its attachments return to the composer for editing and
+restoring would erase their changes. A chat that works in the project directory
+rewinds the conversation only. The selected prompt and its attachments return to the message box for editing and
 resending. Any unsent draft stays above the restored prompt.
 
-This removes the selected message and later conversation from the active thread
+This removes the selected message and later conversation from the active chat
 and provider history. It does not undo external actions or separate provider
 memory. The action is available only when the provider supports rewind.
 
 ## Saved prompts and notes
 
-On web and desktop, use **Save** beside the composer to queue an unsent prompt for
+On web and desktop, use **Save** beside the message box to queue an unsent prompt for
 later. The arrow also offers Note or Task. Saving as Task moves the text to the
 task board. A failed save keeps your draft, and saving never clears newer edits.
 Saved items contain plain text. Remove attachments and context first, or use Stash.
 
 Open **Saved** to find items in this project, No project, or all projects. Launch a
-queued prompt in a new thread, or schedule it to run once at a local date and time.
-Runs use the composer's current model and modes in the project root. Requeue an
+queued prompt in a new chat, or schedule it to run once at a local date and time.
+Runs use the message box's current model and modes in the project root. Requeue an
 item to use it again. Archiving keeps a linked schedule active. Use **Manage
 schedule** to disable it in Settings > Scheduled Tasks.
 
@@ -199,7 +199,7 @@ Native mobile Saved controls are not yet available.
 
 On web and desktop, press `Cmd+S` on macOS or `Ctrl+S` on Windows and Linux to save
 the current prompt and its attachments for later. Wait for uploads to finish first.
-With an empty composer, the same shortcut restores a single stash or opens the
+With an empty message box, the same shortcut restores a single stash or opens the
 stash menu when there are several.
 
 Stashes containing uploaded files must be restored in their original environment.
@@ -209,14 +209,14 @@ and use **Attach again** or remove the missing file before sending.
 ## Voice input in a phone browser
 
 Tap the microphone, speak, then tap it again or tap the pill at the top of the
-screen. Tap the cross on the pill to discard the take. The composer stays open
+screen. Tap the cross on the pill to discard the take. The message box stays open
 and the screen stays awake while you record. If you leave the page, the take
 ends and Leonidas writes what it heard. If writing fails, tap **Retry**. The
 audio stays until you dismiss the message, start a new take or leave the chat.
 
 ## Voice input on iPhone
 
-On supported iPhones with iOS 26 or later, use the composer's microphone to record,
+On supported iPhones with iOS 26 or later, use the message box's microphone to record,
 then confirm to transcribe. Text is inserted where your selection was when
 recording started, ready for you to review and edit before sending.
 
@@ -238,33 +238,33 @@ transcription or cancellation. Only the message text is sent when you submit.
 
 ## Queued messages
 
-On web and desktop, the composer shows **Interrupt** while the agent is working and the draft is
+On web and desktop, the message box shows **Interrupt** while the agent is working and the draft is
 empty. Adding text or attachments replaces it with a steer arrow. Click it to send a message into
 the active turn, or press `Enter` on desktop. Hold `Cmd` on macOS or `Ctrl` on Windows and Linux to
 switch the button to a queue icon. Click while holding that key, or press `Cmd+Enter` or
 `Ctrl+Enter` on desktop, to queue the message for after the active turn.
 
-Queued messages appear above the composer. Rows show a thumbnail of any attached image alongside
+Queued messages appear above the message box. Rows show a thumbnail of any attached image alongside
 the text. Drag a row by its handle to reorder it, use the handle's arrow keys, promote the message
 to a steer, or remove it.
 
 If you stop the agent or the server restarts, queued messages keep their order and are held.
-Press **Resume** in an empty composer on web and desktop, or **Resume queue** on mobile, to
+Press **Resume** in an empty message box on web and desktop, or **Resume queue** on mobile, to
 continue. Sending a new message also resumes the queue, unless it steers a turn that is already
 running. You can edit, reorder, or remove held messages without starting them.
 
-The pencil on a queued row opens that message in the composer for editing. The original message
+The pencil on a queued row opens that message in the message box for editing. The original message
 stays in the queue until you save, and its row is highlighted while you edit. The message's
 attachments appear above the text with a remove control, and new images can be added the usual way.
 The checkmark saves the queued message in place. **Cancel** on its row leaves it unchanged. Whatever
-you had typed in the composer before starting the edit is restored afterwards. If the queued
+you had typed in the message box before starting the edit is restored afterwards. If the queued
 message starts or is removed while you are editing, the edit ends: changed content moves into the
-composer when it is empty, and is discarded otherwise.
+message box when it is empty, and is discarded otherwise.
 
 ## Commands and skills
 
 Type `/` for commands or `$` to add a skill from the selected environment and
-provider. On mobile, both are also available before starting a thread on
+provider. On mobile, both are also available before starting a chat on
 **New task**.
 
 The slash menu also includes skills unless you turn off **Settings > Chats >
@@ -281,17 +281,17 @@ Send `/compact` in an existing conversation to reduce context usage when the
 provider supports it. Web and desktop also offer compaction from the context meter.
 
 Turn on the beta `compactIdleThreads` setting in the server's `settings.json` to compact
-an idle Claude thread with at least 200,000 tokens of context shortly before its
+an idle Claude chat with at least 200,000 tokens of context shortly before its
 prompt cache expires, so coming back does not reprocess the whole conversation.
 The cache lasts 1 hour on Claude subscriptions and 5 minutes with an API key. The
-compaction appears in the thread as a `/compact` turn sent by Leonidas.
+compaction appears in the chat as a `/compact` turn sent by Leonidas.
 
 ## Goals
 
 With Codex and Claude, send `/goal` followed by what "done" means, for example
 `/goal all tests in packages/api pass`. The agent keeps working across turns
-until it judges the goal met. The thread shows **Goal** while it works, and a
-row above the composer shows the goal and its progress.
+until it judges the goal met. The chat shows **Goal** while it works, and a
+row above the message box shows the goal and its progress.
 
 - `/goal` alone shows the current goal. `/goal clear` removes it.
 - Codex also supports `/goal pause` and `/goal resume`. Stopping a Codex goal
@@ -311,20 +311,20 @@ excerpt, Terminal 1 lines 3-4" and similar to screen readers.
 A pull request appears as its icon and number. Its color reflects whether it was open, draft,
 merged, or closed when it was attached. Select it to inspect the captured title and branches,
 then choose **Open pull request** to visit the pull request. On web and desktop, type `#` to browse the newest
-pull requests in the current project's repository. Pull requests linked to the thread are included
+pull requests in the current project's repository. Pull requests linked to the chat are included
 from any repository and listed first, after any exact number match. Continue typing digits to filter the recent list
 by any part of its pull request numbers. A complete number is also resolved directly, even when that
 pull request is older than the recent list. Type a single word after `#` to search pull requests in
 the repository by text. Choose a result to insert it as a chip.
 
-Another thread can be context too. Type `@` followed by part of its title to pick one from
-the same server, or on web and desktop drag a thread out of the sidebar and drop it on the
-composer. A multi-selection drops together. The chip shows the thread's current title and
-opens it when selected. Your prompt only carries a reference: the agent reads the thread's
-history on demand, so attaching a long thread costs nothing until the agent looks. Attaching a
-thread does not change it, and the agent cannot send messages to it unless you ask.
+Another chat can be context too. Type `@` followed by part of its title to pick one from
+the same server, or on web and desktop drag a chat out of the sidebar and drop it on the
+message box. A multi-selection drops together. The chip shows the chat's current title and
+opens it when selected. Your prompt only carries a reference: the agent reads the chat's
+history on demand, so attaching a long chat costs nothing until the agent looks. Attaching a
+chat does not change it, and the agent cannot send messages to it unless you ask.
 
-Dropping a thread from another environment attaches a saved transcript file. The source
+Dropping a chat from another environment attaches a saved transcript file. The source
 environment must be connected and up to date. The transcript includes the visible history and
 saved text context at the time of the drop. Later messages and the contents of attached files
 are not copied. The agent can read the saved transcript after the source disconnects. Normal
@@ -335,7 +335,7 @@ say exactly which image you mean. Deleting an image chip leaves the image on the
 the thumbnail asks first when the image is still mentioned in your text, then removes both. Files
 exist only as chips: deleting a file's last chip removes the file from the message.
 
-Copy text that holds chips and paste it into another draft, in the same thread or another one,
+Copy text that holds chips and paste it into another draft, in the same chat or another one,
 and the chips come along with what they point to. Images and files are fetched again from the
 environment they came from. While that happens the chip shows a dashed outline, and if it cannot
 complete Leonidas tells you and leaves the chip for you to remove or replace. A chip whose

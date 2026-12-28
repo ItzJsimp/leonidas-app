@@ -33,7 +33,7 @@ export function VoiceStep({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Use your voice</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Set up dictation before your first conversation. You can type at any time.
+          Set up dictation before your first chat. You can type at any time.
         </p>
       </div>
       {environmentId ? (

@@ -3262,8 +3262,8 @@ export default function Sidebar({
                 stackedThreadToast({
                   type: "error",
                   title: didArchive
-                    ? "Thread archived, but navigation failed"
-                    : "Failed to archive thread",
+                    ? "Chat archived, but the next chat did not open"
+                    : "Could not archive chat",
                   ...userErrorToastFields(error),
                 }),
               );

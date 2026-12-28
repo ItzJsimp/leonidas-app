@@ -139,7 +139,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       return;
     }
     if (!(await openPullRequest(prUrl))) {
-      Dialog.alert("Unable to open PR", "The pull request could not be opened.");
+      Dialog.alert("Could not open PR", "The pull request could not be opened.");
     }
   };
 

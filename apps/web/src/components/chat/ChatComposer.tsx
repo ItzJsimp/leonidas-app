@@ -1679,7 +1679,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             type: "subagent" as const,
             name: option.name,
             label: `@${option.name}`,
-            description: option.description ?? "Subagent: send this request to it",
+            description: option.description ?? "Agent: send this request to it",
           })),
         ...matchComposerThreadItems({
           shells: environmentThreadShells,

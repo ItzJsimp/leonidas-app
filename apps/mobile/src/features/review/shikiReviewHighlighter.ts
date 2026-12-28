@@ -31,7 +31,7 @@ export class ReviewHighlighterEngineInitializationError extends Schema.TaggedErr
   },
 ) {
   override get message(): string {
-    return `Failed to initialize the ${this.attemptedEngine} review highlighter with ${this.preferredEngine} preferred.`;
+    return `Could not initialize the ${this.attemptedEngine} review highlighter with ${this.preferredEngine} preferred.`;
   }
 }
 

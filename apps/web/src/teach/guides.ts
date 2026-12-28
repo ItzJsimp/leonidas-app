@@ -266,7 +266,7 @@ export const GUIDES: readonly Guide[] = [
       questions: [
         qa(
           "What is a project?",
-          "A project is a folder for one topic: its goal, rules and notes. A chat in it reads only that folder, so answers improve and cost less.",
+          "A project is a folder for one topic. It holds the goal, rules and notes. A chat in it reads only that folder, so answers improve and cost less.",
         ),
         qa(
           "Why is this page empty?",
@@ -363,7 +363,7 @@ export const GUIDES: readonly Guide[] = [
           "Type a word in the search box, or filter by result.",
           '[aria-label="Search runs"]',
         ),
-        qa("How do I stop an agent?", "Open the run and press Stop this subagent."),
+        qa("How do I stop an agent?", "Open the run and press Stop this agent."),
       ],
     },
   ),

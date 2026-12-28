@@ -204,9 +204,9 @@ describe("connection presentation", () => {
       traceId: "trace-retry",
     } as const;
     expect(connectionStatusText(connection)).toBe(
-      "Failed to connect. Reconnecting... Reason: Relay request timed out.",
+      "Could not connect. Reconnecting... Reason: Relay request timed out.",
     );
-    expect(connectionStatusTitle(connection)).toBe("Failed to connect. Reconnecting...");
+    expect(connectionStatusTitle(connection)).toBe("Could not connect. Reconnecting...");
   });
 
   it("presents the supervisor's offline state without consulting shell state", () => {

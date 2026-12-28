@@ -121,7 +121,7 @@ describe("resolveLinkPullRequestInput", () => {
         resolveLinkPullRequestInput({ reference, project: null, hasProject: () => true }),
       ).toEqual({
         error:
-          "Paste the full pull request URL; this thread has no repository to resolve the number against.",
+          "Paste the full pull request URL. This chat has no repository to look up the number in.",
       });
     },
   );

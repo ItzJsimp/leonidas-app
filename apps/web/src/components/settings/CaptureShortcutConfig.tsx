@@ -105,7 +105,7 @@ export function CaptureShortcutConfig({
     } else {
       const cause = Cause.squash(previewed.cause);
       setError({
-        message: "Couldn't prepare the changes. Check Advanced for help.",
+        message: "Could not prepare the changes. Check Advanced for help.",
         ...(cause instanceof Error ? { detail: cause.message } : {}),
       });
     }
@@ -130,7 +130,7 @@ export function CaptureShortcutConfig({
     if (saved._tag === "Failure") {
       const cause = Cause.squash(saved.cause);
       setError({
-        message: "Couldn't save your shortcut. Review the changes and try again.",
+        message: "Could not save your shortcut. Review the changes and try again.",
         ...(cause instanceof Error ? { detail: cause.message } : {}),
       });
       setPreview(null);

@@ -7812,7 +7812,7 @@ export default function ChatView(props: ChatViewProps) {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: pinned ? "Failed to unpin thread" : "Failed to pin thread",
+              title: pinned ? "Could not unpin chat" : "Could not pin chat",
               ...userErrorToastFields(error),
             }),
           );

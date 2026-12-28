@@ -26,7 +26,7 @@ describe("disabled candidate picker", () => {
           candidates={["alex"]}
           emptyLabel="No reviewers"
           noMatchLabel="No matching reviewers"
-          errorLabel="Unable to load reviewers"
+          errorLabel="Could not load reviewers"
           truncated={false}
           truncatedLabel="More reviewers available"
           candidateKey={(candidate) => candidate}

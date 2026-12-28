@@ -1,7 +1,7 @@
-# Threads from older Leonidas versions
+# Chats from older Leonidas versions
 
 On your first V2 launch, Leonidas copies the V1 database, `state.sqlite`, into `statev2.sqlite`
-in the same data directory and migrates the copy. Your threads appear automatically, with full
+in the same data directory and migrates the copy. Your chats appear automatically, with full
 transcripts imported as needed. You do not need to run an import command.
 
 V1 continues using its original database while V2 uses the copy. The database import can run while
@@ -14,7 +14,7 @@ over from V1. You may need to sign in again to websites opened inside the app. O
 the V2 desktop app copies stashed prompts, unsent drafts, layout, and theme from V1. Anything you
 change in V2 afterwards stays in V2.
 
-The migrated thread keeps its title, project, provider and model selection, permission and
+The migrated chat keeps its title, project, provider and model selection, permission and
 interaction modes, branch or worktree, archive state, settlement state, snooze and pin state, and
 linked pull request. Leonidas also brings over user and assistant messages, their timestamps, and
 supported attachments. Large histories may appear in stages while the server imports transcripts.
@@ -24,21 +24,21 @@ records, checkpoints and diffs, tool activity, approval history, or proposed pla
 new format. These items may be absent from a migrated timeline even though the conversation text is
 present.
 
-## Continuing a migrated thread
+## Continuing a migrated chat
 
 The first new message starts a fresh provider session. Leonidas selects intact user and assistant
 messages using the same [handoff budget](./portable-handoffs.md) as a provider switch. Omitted text
-remains in the thread and can be retrieved by the agent. The migration retains its separate
+remains in the chat and can be retrieved by the agent. The migration retains its separate
 32,000-character recovery excerpt. Neither that excerpt nor the handoff replaces the full imported
 transcript.
 
-Before continuing a long or important thread, read the recent transcript and include any older
-requirements the agent still needs in your next message. Starting a new thread and pasting a short
+Before continuing a long or important chat, read the recent transcript and include any older
+requirements the agent still needs in your next message. Starting a new chat and pasting a short
 handoff is also a good choice when the old conversation contains conflicting instructions.
 
 ## Keeping a recovery copy
 
-Leonidas does not currently have a whole-thread export command. Before a major server update, stop
+Leonidas does not currently have a whole-chat export command. Before a major server update, stop
 the server and copy its `userdata` directory to a safe location. The default is
 `~/.t3/userdata`. A server started with `--home-dir <path>` uses `<path>/userdata`.
 
@@ -49,7 +49,7 @@ old transcript without starting a server against it:
 sqlite3 -readonly /path/to/recovery-copy/state.sqlite
 ```
 
-At the SQLite prompt, list recent legacy threads:
+At the SQLite prompt, list recent legacy chats:
 
 ```sql
 .headers on

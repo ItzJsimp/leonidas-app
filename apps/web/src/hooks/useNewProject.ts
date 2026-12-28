@@ -122,7 +122,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Failed to open project",
+          title: "Could not open project",
           description: "It will appear in the sidebar soon.",
         }),
       );
@@ -133,7 +133,7 @@ export function useNewProject() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Failed to open project",
+          title: "Could not open project",
           description: errorMessage(error),
         }),
       );

@@ -998,7 +998,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           ? (turnItemOutputText(fetchedItem) ??
             (outputImages.length > 0 || viewedImagePath ? null : "No output."))
           : fetchedDetail.error
-            ? `Couldn't load output: ${fetchedDetail.error}`
+            ? `Could not load output: ${fetchedDetail.error}`
             : row.fetchesDetail
               ? fetchedDetail.data
                 ? "Output is no longer available."

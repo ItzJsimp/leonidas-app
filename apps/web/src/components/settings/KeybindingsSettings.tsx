@@ -1388,7 +1388,7 @@ export function KeybindingsSettingsPanel() {
       if (!isAtomCommandInterrupted(failed)) {
         const error = squashAtomCommandFailure(failed);
         toastManager.add({
-          title: "Unable to save keybinding",
+          title: "Could not save the shortcut",
           ...userErrorToastFields(error),
           type: "error",
         });
@@ -1419,7 +1419,7 @@ export function KeybindingsSettingsPanel() {
       if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
-          title: "Unable to remove keybinding",
+          title: "Could not remove the shortcut",
           ...userErrorToastFields(error),
           type: "error",
         });

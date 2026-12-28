@@ -8,7 +8,7 @@ export function describePullRequestDiffError(error: string, providerName: string
   }
 
   return {
-    title: "Couldn't load the changes",
-    description: `The environment couldn't load this pull request's diff. Try again, or view the changes on ${providerName}.`,
+    title: "Could not load the changes",
+    description: `The computer could not load the changes in this pull request. Try again, or view the changes on ${providerName}.`,
   };
 }

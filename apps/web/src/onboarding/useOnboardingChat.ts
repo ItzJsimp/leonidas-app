@@ -210,7 +210,7 @@ export function useOnboardingChat(environmentId: EnvironmentId | undefined) {
             const cleanup = await deleteThread({ environmentId, input: { threadId } });
             if (cleanup._tag === "Failure" && !isAtomCommandInterrupted(cleanup)) {
               console.warn(
-                "Failed to clean up onboarding thread after start failure.",
+                "Could not clean up onboarding thread after start failure.",
                 squashAtomCommandFailure(cleanup),
               );
             }

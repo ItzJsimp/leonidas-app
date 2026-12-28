@@ -345,7 +345,7 @@ describe("resolveWorkEntryToolPresentation", () => {
       expect(summary.summary, tool).not.toMatch(/Used (?:1 tool|Leonidas integration)/);
       expect(summary.hasFailure, tool).toBe(false);
       const failed = { ...entry, toolLifecycleStatus: "failed" as const };
-      expect(resolveWorkEntryToolPresentation(failed)?.displayName, tool).toMatch(/^Failed to /);
+      expect(resolveWorkEntryToolPresentation(failed)?.displayName, tool).toMatch(/^Could not /);
       expect(summarizeToolGroup([failed]).hasFailure, tool).toBe(true);
       expect(summarizeToolGroup([failed]).summary, tool).toMatch(
         /^(?:Tried to |Requested chat creation)/,
@@ -513,7 +513,7 @@ describe("resolveWorkEntryToolPresentation", () => {
       itemType: "dynamic_tool",
       toolData: { output: { isError: true } },
     };
-    expect(resolveWorkEntryToolPresentation(entry)?.displayName).toBe("Failed to clone a project");
+    expect(resolveWorkEntryToolPresentation(entry)?.displayName).toBe("Could not clone a project");
     expect(workEntryDisplayIndicatesToolFailure(entry)).toBe(true);
     expect(workEntryIndicatesToolSuccess(entry)).toBe(false);
     const childFailure = {
@@ -566,7 +566,7 @@ describe("resolveWorkEntryToolPresentation", () => {
   it.each([
     ["inProgress", "Clicking in the preview browser"],
     ["completed", "Clicked in the preview browser"],
-    ["failed", "Failed to click in the preview browser"],
+    ["failed", "Could not click in the preview browser"],
     ["declined", "Declined to click in the preview browser"],
     ["stopped", "Stopped clicking in the preview browser"],
     ["unknown", "Clicking in the preview browser"],
@@ -594,7 +594,7 @@ describe("resolveWorkEntryToolPresentation", () => {
     expect(
       resolveWorkEntryToolPresentation({ ...entry, toolLifecycleStatus: "failed" }, "completed")
         ?.displayName,
-    ).toBe("Failed to click in the preview browser");
+    ).toBe("Could not click in the preview browser");
   });
 
   it.each([
@@ -983,7 +983,7 @@ describe("pull request tool presentation", () => {
   it.each([
     ["inProgress", "Linking PR #42"],
     ["completed", "Linked PR #42"],
-    ["failed", "Failed to link PR #42"],
+    ["failed", "Could not link PR #42"],
     ["declined", "Declined to link PR #42"],
     ["stopped", "Stopped linking PR #42"],
   ] as const)("describes the target and %s status", (toolLifecycleStatus, displayName) => {

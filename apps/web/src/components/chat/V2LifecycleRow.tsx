@@ -99,7 +99,7 @@ export function V2LifecycleRow(props: {
           <span aria-hidden="true" className="font-mono">
             ■
           </span>
-          <span className="font-medium">Interrupt requested</span>
+          <span className="font-medium">Stop requested</span>
           <span aria-hidden="true" className="opacity-50">
             ·
           </span>

@@ -87,12 +87,12 @@ export function ValueMeterCard() {
       </p>
       {usage.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading provider usage...
+          Loading usage...
         </p>
       ) : null}
       {usage.isPartial ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Some providers are still reporting. Estimates are partial.
+          Some AI services have not reported yet. Estimates are partial.
         </p>
       ) : null}
       {error ? (
@@ -106,7 +106,7 @@ export function ValueMeterCard() {
         </p>
       ) : null}
       <fieldset disabled={!canWrite || saving} className="min-w-0">
-        <legend className="sr-only">Monthly paid amounts by provider</legend>
+        <legend className="sr-only">Monthly paid amounts by AI service</legend>
         <ul className="divide-y divide-border">
           {rows.map((row) => (
             <li key={row.provider} className="grid gap-2 py-3 sm:grid-cols-3">

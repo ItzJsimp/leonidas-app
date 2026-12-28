@@ -279,7 +279,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await expect.element(select("Grok")).toBeVisible();
   });
 
-  it("reads and writes settings on the selected environment", async () => {
+  it("reads and writes settings on the selected computer", async () => {
     await setup();
     await using _screen = await render(panel());
     await expect.element(select("Codex")).toBeVisible();
@@ -288,7 +288,7 @@ describe("EnvironmentProviderSettings routing", () => {
     expect(new Set(state.mutationEnvironmentIds)).toEqual(new Set([environmentId]));
   });
 
-  it("routes refresh and provider update commands to the selected environment", async () => {
+  it("routes refresh and provider update commands to the selected computer", async () => {
     await setup();
     await setProviders([provider()]);
     await using _screen = await render(panel());
@@ -324,7 +324,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await expect.element(deleteButton(customId)).toBeVisible();
   });
 
-  it("saves model favorites and visibility on the selected environment", async () => {
+  it("saves model favorites and visibility on the selected computer", async () => {
     await setup();
     await setProviders([provider()]);
     await using _screen = await render(panel());
@@ -509,7 +509,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await expect.element(page.getByRole("heading", { name: "Account" })).toBeVisible();
   });
 
-  it("routes explicit ACP browser authentication consent to the selected environment", async () => {
+  it("routes explicit ACP browser authentication consent to the selected computer", async () => {
     await setup();
     const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");
     const action = {

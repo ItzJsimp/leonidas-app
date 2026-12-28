@@ -61,7 +61,7 @@ export function useTurnHandoffBanner({
       variant: "info",
       priority: "note",
       icon: <ArrowRightIcon />,
-      title: `${turnCount} turns in this thread`,
+      title: `${turnCount} replies in this chat`,
       description:
         "At a good stopping point, hand off to a new chat that starts from a short document.",
       dismissLabel: "Dismiss handoff reminder",

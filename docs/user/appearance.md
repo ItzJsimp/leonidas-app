@@ -21,12 +21,12 @@ Android uses **Material You Layout** by default unless you have turned it off in
 It changes shapes, spacing, and controls independently
 of the selected theme.
 
-## Composer context
+## Message box context
 
-Git-backed projects show branch and worktree controls below the composer while you create a thread.
-The controls retreat as the composer docks after you send the first message.
+Git-backed projects show branch and worktree controls below the message box while you create a chat.
+The controls retreat as the message box docks after you send the first message.
 
-Turn on **Composer context** to keep those controls visible after the thread starts. This preference
+Turn on **Message box context** to keep those controls visible after the chat starts. This preference
 applies to the web and desktop clients.
 
 ## Math
@@ -38,14 +38,14 @@ Dollar amounts such as `$5 and $10` stay text. Write `\$` to keep any other doll
 Wide formulas scroll horizontally while the surrounding text wraps. Copying a formula or
 exporting a table preserves the TeX.
 
-The composer keeps TeX source editable, including when rich text is enabled. The Render math
+The message box keeps TeX source editable, including when rich text is enabled. The Render math
 preference is saved separately on each device.
 
 ## Motion
 
 The main sidebar, right panel, and terminal drawer open and close immediately by default. Set
 **Settings > Appearance > Motion** to **Full** to add motion, unless reduced motion is enabled in
-your operating system. **Off** stops all animation. Moving between threads always snaps to the selected thread's panel state
+your operating system. **Off** stops all animation. Moving between chats always snaps to the selected chat's panel state
 without replaying its transitions.
 
 ## Custom themes

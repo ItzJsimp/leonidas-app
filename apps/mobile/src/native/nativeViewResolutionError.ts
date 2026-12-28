@@ -8,6 +8,6 @@ export class NativeViewResolutionError extends Schema.TaggedError<NativeViewReso
   },
 ) {
   override get message(): string {
-    return `Failed to resolve native view ${this.nativeModuleName}.`;
+    return `Could not resolve native view ${this.nativeModuleName}.`;
   }
 }

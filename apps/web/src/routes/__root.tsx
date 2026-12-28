@@ -157,7 +157,7 @@ function RootRouteNotFoundView() {
         <h1 className="text-lg font-medium text-foreground">Page not found</h1>
         <p className="text-sm text-muted-foreground">
           This link doesn't point to a page in {APP_TITLE}. Go home to choose a project or start a
-          thread.
+          chat.
         </p>
         <Button render={<Link to="/" replace />}>Go home</Button>
       </div>
@@ -728,7 +728,7 @@ function EventRouter({
     if (decision._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: "Keybindings updated",
+        title: "Shortcuts updated",
         description: "Leonidas loaded your new shortcuts.",
       });
       return;
@@ -737,7 +737,7 @@ function EventRouter({
     toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: "Invalid keybindings configuration",
+        title: "The shortcuts file is not valid",
         description: (
           <KeybindingsConfigWarning
             message={decision.message}

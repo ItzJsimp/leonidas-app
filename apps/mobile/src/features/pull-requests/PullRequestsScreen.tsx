@@ -335,7 +335,7 @@ export function PullRequestsScreen(
               <EmptyState
                 title={
                   result.error
-                    ? "Couldn't load pull requests"
+                    ? "Could not load pull requests"
                     : targets.length && connectedTargets.length === 0
                       ? "Environment offline"
                       : targets.length

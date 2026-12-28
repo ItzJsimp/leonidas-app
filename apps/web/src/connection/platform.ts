@@ -288,7 +288,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
       if (descriptor.environmentId !== input.expectedEnvironmentId) {
         return yield* new ConnectionBlockedError({
           reason: "configuration",
-          detail: `That host reaches ${descriptor.label}, a different machine. Add it as its own environment instead.`,
+          detail: `That host reaches ${descriptor.label}, a different machine. Add it as its own computer instead.`,
         });
       }
       const session = yield* Effect.tryPromise({

@@ -128,7 +128,7 @@ describe("deriveProvidersRailStatus", () => {
         displayName: "Codex",
       }),
     ]);
-    expect(allReady).toMatchObject({ tone: "success", label: "Providers: 2 ready" });
+    expect(allReady).toMatchObject({ tone: "success", label: "AI services: 2 ready" });
 
     const withSignIn = deriveProvidersRailStatus([
       makeProvider(),
@@ -139,12 +139,12 @@ describe("deriveProvidersRailStatus", () => {
         auth: { status: "unauthenticated" },
       }),
     ]);
-    expect(withSignIn).toMatchObject({ tone: "warning", label: "Providers: 1/2" });
+    expect(withSignIn).toMatchObject({ tone: "warning", label: "AI services: 1/2" });
 
     const withError = deriveProvidersRailStatus([
       makeProvider({ status: "error", message: "Binary crashed" }),
     ]);
-    expect(withError).toMatchObject({ tone: "error", label: "Providers: 0/1" });
+    expect(withError).toMatchObject({ tone: "error", label: "AI services: 0/1" });
   });
 });
 

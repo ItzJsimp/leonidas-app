@@ -383,7 +383,7 @@ function PullRequestBaseFreshnessWarning({
 function reportCheckoutCommandError(error: Error) {
   toastManager.add({
     type: "error",
-    title: "Could not copy checkout command",
+    title: "Could not copy the command",
     description: error.message,
   });
 }

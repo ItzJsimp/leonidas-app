@@ -149,10 +149,10 @@ describe("BottomStatusRail (browser)", () => {
     await expect.element(page.getByText("Scribe settings")).toBeVisible();
 
     const providersButton = screen.container.querySelector<HTMLButtonElement>(
-      '[aria-label="AI providers status: Providers: 1 ready"]',
+      '[aria-label="AI services: 1 ready"]',
     )!;
     await act(() => providersButton.click());
-    await expect.element(page.getByText("Manage providers")).toBeVisible();
+    await expect.element(page.getByText("Manage AI accounts")).toBeVisible();
 
     const gameModeButton = screen.container.querySelector<HTMLButtonElement>(
       '[aria-label^="Game Mode status:"]',

@@ -27,7 +27,7 @@ export class MobileStorageDecodeError extends Schema.TaggedError<MobileStorageDe
   },
 ) {
   override get message(): string {
-    return `Failed to decode mobile storage value for key ${this.key}.`;
+    return `Could not decode mobile storage value for key ${this.key}.`;
   }
 }
 
@@ -39,7 +39,7 @@ export class MobileStorageEncodeError extends Schema.TaggedError<MobileStorageEn
   },
 ) {
   override get message(): string {
-    return `Failed to encode mobile storage value for key ${this.key}.`;
+    return `Could not encode mobile storage value for key ${this.key}.`;
   }
 }
 
@@ -48,7 +48,7 @@ export class MobileDeviceIdGenerationError extends Schema.TaggedError<MobileDevi
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to generate the mobile agent-awareness device id.";
+    return "Could not generate the mobile agent-awareness device id.";
   }
 }
 

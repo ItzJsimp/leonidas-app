@@ -504,7 +504,7 @@ const notifyThemeSaveFailure = () => {
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: "Couldn't save theme selection",
+      title: "Could not save theme selection",
       description: "Try again.",
     }),
   );
@@ -591,7 +591,7 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: "Couldn't remove theme",
+        title: "Could not remove theme",
         description: "Try again.",
       }),
     );

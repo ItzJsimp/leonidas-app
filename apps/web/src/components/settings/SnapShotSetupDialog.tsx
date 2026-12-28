@@ -57,7 +57,7 @@ const GNOME_ACCESS_COPY = {
     description: "Use Take snapshot from the command palette to choose a window.",
   },
   error: {
-    title: "Couldn't set up the extension",
+    title: "Could not set up the extension",
     description: "Check Leonidas SnapShots in GNOME Extensions, then try again.",
   },
 };
@@ -145,7 +145,7 @@ export function SnapShotSetupDialog({
     state.message && !macPermissions
       ? {
           title: "Let's try that again",
-          description: "Couldn't check snapshots. Try again to continue.",
+          description: "Could not check snapshots. Try again to continue.",
         }
       : backend === "gnome" && extension
         ? extension.status === "enabled" && !accessReady
@@ -339,7 +339,7 @@ export function SnapShotSetupDialog({
             ) : null}
             {error ? (
               <p role="alert" className="text-destructive">
-                Couldn't finish this step. Try again or check Advanced for help.
+                Could not finish this step. Try again or check Advanced for help.
               </p>
             ) : null}
             {details.length > 0 || (step === "access" && (backend === "gnome" || helperBackend)) ? (

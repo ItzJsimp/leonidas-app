@@ -76,7 +76,7 @@ export function useLinkedPullRequestActions(input: {
       if (mutation === null || mutation.type === "thread.meta.update") return;
       const environmentId = thread.environmentId;
       void run(
-        linked ? "Couldn't link this pull request" : "Couldn't unlink this pull request",
+        linked ? "Could not link this pull request" : "Could not unlink this pull request",
         mutation.type === "thread.pull-request.link"
           ? link({ environmentId, input: mutation.input })
           : unlink({ environmentId, input: mutation.input }),
@@ -99,11 +99,11 @@ export function useLinkedPullRequestActions(input: {
           hasProject: () => true,
         });
         if (resolved === null) {
-          Dialog.alert("Couldn't link this pull request", "Use a pull request URL, 123, or #123.");
+          Dialog.alert("Could not link this pull request", "Use a pull request URL, 123, or #123.");
           return;
         }
         if ("error" in resolved) {
-          Dialog.alert("Couldn't link this pull request", resolved.error);
+          Dialog.alert("Could not link this pull request", resolved.error);
           return;
         }
         setLinked(resolved.link, true);
@@ -147,11 +147,11 @@ export function useLinkedPullRequestActions(input: {
       if (action === "copy") void Clipboard.setStringAsync(link.url);
       else if (action === "browser")
         void tryOpenExternalUrl(link.url, "pull-request").then((opened) => {
-          if (!opened) Dialog.alert("Unable to open PR", "The pull request could not be opened.");
+          if (!opened) Dialog.alert("Could not open PR", "The pull request could not be opened.");
         });
       else if (action === "watch" && thread !== null)
         void run(
-          "Couldn't change watching",
+          "Could not change watching",
           watch({
             environmentId: thread.environmentId,
             input: {

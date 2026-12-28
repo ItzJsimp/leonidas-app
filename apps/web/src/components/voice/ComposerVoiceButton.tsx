@@ -360,7 +360,7 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
             {error && <p role="alert">{error}</p>}
             {retainedText && (
               <>
-                <p>Dictation is ready. Insert it when the composer is available.</p>
+                <p>Dictation is ready. Insert it when the message box is available.</p>
                 <textarea
                   aria-label="Saved dictation"
                   readOnly

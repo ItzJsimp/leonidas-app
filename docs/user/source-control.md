@@ -124,8 +124,8 @@ Merging a stack lands it through GitCafe, and updating a branch restacks the lay
 To start from nothing, choose **New project** in the command palette (`Cmd/Ctrl+K`), or
 **New project** under **Add Project** on any client, and type a name. Leonidas makes a Git
 repository in `~/.t3/projects` (the `projects` folder of your Leonidas data directory) with a README,
-an icon, and a first commit, then opens a new thread in it. Until the project has a thread, new
-threads work in its folder, even when your default is a new worktree. The folder is named after the project,
+an icon, and a first commit, then opens a new chat in it. Until the project has a chat, new
+chats work in its folder, even when your default is a new worktree. The folder is named after the project,
 like `pinball-stats` for "Pinball Stats". Turn on **Create private repository on GitHub** to also
 publish it. If Git has no name or email on that machine, the project is created without the
 first commit.
@@ -134,7 +134,7 @@ Use **Add Project** in the command palette (`Cmd/Ctrl+K`) to clone a repository.
 provider or paste a Git URL, then choose where to save it. The project opens right away while the
 clone runs in the background: you can write your first prompt, and sending waits until the files
 are in place. A toast tracks progress and lets you cancel. If the clone fails, retry it from the
-toast or from the banner above the composer.
+toast or from the banner above the message box.
 
 For a local Git repository without a remote, **Publish Repository** creates a hosted repository,
 adds it as `origin`, and pushes your commits. If there are no commits yet, it creates the remote.
@@ -142,9 +142,9 @@ Make your first commit before pushing.
 
 ## Create a pull request
 
-Use a thread's Git actions to commit, push, and create a pull request. Leonidas can generate commit
+Use a chat's Git actions to commit, push, and create a pull request. Leonidas can generate commit
 messages, review titles, and descriptions from your changes. Descriptions also draw on the work in
-the thread, including the checks it ran.
+the chat, including the checks it ran.
 
 An existing fork PR can appear beside the branch even if you pushed without setting an upstream.
 If its badge is missing because several remotes hold that branch, set the branch's upstream to
@@ -224,7 +224,7 @@ the model or instructions, choose **Rewrite guide** from the pull request's **â‹
 
 On web, while reading a stop, select lines in an excerpt to add a comment to your review or ask an agent
 about them. Comments wait with the ones from the **Code** tab until you send the review. Choose a
-suggested question, or **Ask about this stop**, to open a thread that already knows which stop you
+suggested question, or **Ask about this stop**, to open a chat that already knows which stop you
 are on. **Finish review** on the last stop opens the review with everything you collected.
 
 Agents can write guides too: ask one to prepare guides for a set of pull requests, and it starts
@@ -261,41 +261,41 @@ and their marks follow the same rules as on web and desktop.
 
 ## Linked pull requests
 
-A thread can hold several pull requests, including reviews from another repository on the same host.
+A chat can hold several pull requests, including reviews from another repository on the same host.
 Use **Link pull request** in the command palette or **Linked pull requests** panel, or right-click a
 pull request link in the conversation. Creating a pull request from Git actions links it automatically.
 Agents can link their pull requests with the `link_pull_request` tool.
 
-Use **Link this PR** in a branch-detected badge's tooltip to keep it with the thread. From a review
-on the Pull Requests page, **Link to thread** lets you search for an active thread. The review header
-also lists the threads that link to it, including archived threads, so you can return to their context.
+Use **Link this PR** in a branch-detected badge's tooltip to keep it with the chat. From a review
+on the Pull Requests page, **Link to chat** lets you search for an active chat. The review header
+also lists the chats that link to it, including archived chats, so you can return to their context.
 
-Thread badges show a stack's layer count or the current review number with a count of additional
+Chat badges show a stack's layer count or the current review number with a count of additional
 links. Clicking a badge with more than one review opens the **Linked pull requests** panel. On mobile, the Git overview lists linked reviews and their stacks. Tap a review to open it.
 Linking and unlinking are available in the web and desktop clients.
 
 The **Linked pull requests** panel lists every review and groups stacks. Unlink a review from its
 row menu. An unlinked stack layer stays out of later syncs. Open linked reviews refresh on the server.
 Closed reviews refresh periodically so reopening one on the host is detected. Merged reviews refresh
-when requested. A settled thread's reviews stop refreshing until you unsettle it. With **Auto-settle merged threads** enabled, a thread can settle after every linked
+when requested. A settled chat's reviews stop refreshing until you unsettle it. With **Auto-settle merged chats** enabled, a chat can settle after every linked
 review is terminal. An open or unsynced link keeps it active.
 
 Ask the agent to watch, monitor, or babysit a pull request and it calls `watch_pull_request`. While
-the thread is active, the server checks the pull request every two minutes and wakes the agent when a
+the chat is active, the server checks the pull request every two minutes and wakes the agent when a
 check fails, the required checks pass, someone else comments or reviews, or the branch starts to
-conflict. Threads in a project that watch the same pull request share one check. On GitHub, a check
+conflict. Chats in a project that watch the same pull request share one check. On GitHub, a check
 first asks whether anything changed and reads the pull request only when it did, which keeps
 watching inside GitHub's rate limit. Comments from your own account do not wake it. Watching ends
 when the pull request merges or closes, after 10 wakes in a row that bring only comments, after 8
-failed reads in a row, or when you press Stop on the thread. A rate limit only pauses watching.
-Settling or archiving a thread also ends all its watches. Unsettle the thread before starting a new
+failed reads in a row, or when you press Stop on the chat. A rate limit only pauses watching.
+Settling or archiving a chat also ends all its watches. Unsettle the chat before starting a new
 watch. Watching a pull request again does not repeat check or conflict news its last
-watch already reported. Unlinking the pull request clears that. Subagents cannot watch pull requests. The thread that delegated to them does. To start or stop
-it yourself, use the row menu in the **Linked pull requests** panel. In the thread details card, a
+watch already reported. Unlinking the pull request clears that. Subagents cannot watch pull requests. The chat that delegated to them does. To start or stop
+it yourself, use the row menu in the **Linked pull requests** panel. In the chat details card, a
 watched pull request shows an eye. Click it to stop watching.
 
-A watched thread counts as working between wakes, so it stays in the **Working** section and does
-not auto-settle. Agents stop watching when they hand the work back to you, and the thread then
+A watched chat counts as working between wakes, so it stays in the **Working** section and does
+not auto-settle. Agents stop watching when they hand the work back to you, and the chat then
 returns to your inbox.
 
 Cross-repository links use a project on the same host. Azure DevOps reviews require a project checked

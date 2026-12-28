@@ -81,7 +81,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
         <Loader2Icon className="size-5 animate-spin" />
-        <span className="text-xs">Analyzing context window...</span>
+        <span className="text-xs">Reading the chat memory...</span>
       </div>
     );
   }
@@ -96,7 +96,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
           <span className="text-sm font-semibold">Chat memory</span>
         </div>
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-          Failed to load context breakdown: {query.error}
+          Could not load the chat memory details: {query.error}
         </div>
         <Button size="sm" variant="outline" onClick={query.refresh} className="self-start">
           <RefreshCwIcon className="mr-1.5 size-3.5" />
@@ -337,7 +337,8 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
               <span className="text-2xs text-muted-foreground">{usedSkills.length}</span>
             </div>
             <p className="py-2 text-2xs text-muted-foreground">
-              Recorded use across turns. Compaction can remove loaded instructions.
+              Recorded use across replies. When a chat is shortened, loaded instructions can drop
+              out.
             </p>
             <div className="flex flex-col divide-y divide-border/40">
               {usedSkills.map((skill) => (

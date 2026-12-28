@@ -24,7 +24,7 @@ Turning capture off releases the shortcut. It does not uninstall a helper or ext
 ## Taking a capture
 
 Switch to the window you want and press the shortcut. The default on macOS and Windows is both
-Shift keys together. Leonidas attaches the image to your draft and brings itself forward. If no thread
+Shift keys together. Leonidas attaches the image to your draft and brings itself forward. If no chat
 is open it starts a draft in the current project.
 
 Pressing the shortcut while Leonidas is in front captures Leonidas itself.

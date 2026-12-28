@@ -694,7 +694,7 @@ export function useThreadComposerState() {
         appendComposerDraftAttachments(threadKey, attachments, { allowOverflow: true });
         setThreadComposerError(
           threadKey,
-          error instanceof Error ? error.message : "Failed to save the queued message.",
+          error instanceof Error ? error.message : "Could not save the queued message.",
         );
       },
     );

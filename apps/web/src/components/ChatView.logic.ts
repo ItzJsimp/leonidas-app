@@ -1108,8 +1108,7 @@ export function getStartedThreadModelChangeBlockReason(input: {
   }
   return {
     title: "Start a new chat to change models",
-    description:
-      "This AI service does not allow switching models after a conversation has started.",
+    description: "This AI service does not allow a new model after a chat has started.",
   };
 }
 

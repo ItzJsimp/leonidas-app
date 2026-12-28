@@ -137,7 +137,7 @@ const ONBOARDING_STAGES = [
   "Projects",
   "AIOS",
 ] as const;
-const SCAN_LIMIT_MESSAGE = "Scan limit reached. Some projects or conversations may be missing.";
+const SCAN_LIMIT_MESSAGE = "Scan limit reached. Some projects or chats may be missing.";
 
 export function WelcomeWizard({
   localAvailable,

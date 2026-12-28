@@ -12,7 +12,7 @@ Open a task to change its due date or project. Clearing the date removes it from
 
 ## Work with agents and people
 
-Choose **Send to agent** on a task to start work explicitly. The task records the linked thread, and the agent can report progress and completion through the task tools. Creating or assigning a task does not start an agent automatically.
+Choose **Send to agent** on a task to start work explicitly. The task records the linked chat, and the agent can report progress and completion through the task tools. Creating or assigning a task does not start an agent automatically.
 
 To share tasks, link them to a Leonidas project connected to a GitHub repository and choose **Share with collaborators**. Collaborators need access to that repository. Sharing uses the existing project board. It is not a separate team account or invitation system.
 

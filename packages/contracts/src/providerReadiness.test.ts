@@ -75,7 +75,7 @@ describe("provider readiness before send", () => {
     [
       { status: "error", message: "Quota exceeded" },
       "quota_reached",
-      "Quota reached; reset unknown",
+      "Quota reached. Reset time unknown",
       "check",
     ],
     [

@@ -253,7 +253,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update Leonidas on it.",
+        message: "This computer does not support this setting. Update Leonidas on it.",
       },
     ];
 
@@ -742,7 +742,7 @@ describe("partial object patches at project scope", () => {
   });
 });
 
-it("routes legacy model preference keys exclusively to the selected environment", () => {
+it("routes legacy model preference keys exclusively to the selected computer", () => {
   const patch = {
     favorites: [{ provider: ProviderInstanceId.make("codex"), model: "sol" }],
     providerModelPreferences: {},

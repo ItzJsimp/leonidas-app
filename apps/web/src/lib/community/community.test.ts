@@ -52,7 +52,7 @@ describe("consent version", () => {
 
 describe("stuck report", () => {
   it("holds state codes only: no message, path or key fields", () => {
-    recordFeedbackError("Failed to read C:\\Users\\jake\\secret.txt with key sk-ant-abc123");
+    recordFeedbackError("Could not read C:\\Users\\jake\\secret.txt with key sk-ant-abc123");
     const report = buildStuckReport({ pathname: "/chat/3f2a9c1e-7777-4d1b", source: "button" });
     expect(Object.keys(report).sort()).toEqual([
       "appVersion",

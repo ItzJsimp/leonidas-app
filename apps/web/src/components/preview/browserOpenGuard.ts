@@ -20,7 +20,7 @@ export const BROWSER_OPEN_BLOCK_TOAST: Record<
 > = {
   "not-allowed": {
     title: "Could not open the browser",
-    description: "You do not have permission to use the browser in this environment.",
+    description: "You do not have permission to use the browser on this computer.",
   },
   limit: {
     title: `This chat has ${MAX_BROWSER_TABS_PER_THREAD} browser tabs`,

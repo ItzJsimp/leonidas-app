@@ -1893,7 +1893,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to open file",
+            title: "Could not open file",
             ...userErrorToastFields(error),
           }),
         );
@@ -1905,7 +1905,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to open file",
+            title: "Could not open file",
             ...userErrorToastFields(cause),
           }),
         );
@@ -1943,7 +1943,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to open file in browser",
+            title: "Could not open file in browser",
             ...userErrorToastFields(error),
           }),
         );
@@ -1955,7 +1955,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to open file in browser",
+            title: "Could not open file in browser",
             ...userErrorToastFields(cause),
           }),
         );
@@ -1981,7 +1981,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to reveal file",
+            title: "Could not reveal file",
             ...userErrorToastFields(error),
           }),
         );
@@ -1993,7 +1993,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Unable to reveal file",
+            title: "Could not reveal file",
             ...userErrorToastFields(cause),
           }),
         );
@@ -2007,7 +2007,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: `Failed to copy ${title.toLowerCase()}`,
+            title: `Could not copy ${title.toLowerCase()}`,
             description: "Clipboard API unavailable.",
           }),
         );
@@ -2032,7 +2032,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: `Failed to copy ${title.toLowerCase()}`,
+                title: `Could not copy ${title.toLowerCase()}`,
                 ...userErrorToastFields(error),
               }),
             );
@@ -2478,7 +2478,7 @@ function useChatMarkdownState({
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: "Unable to open link in browser",
+                title: "Could not open link in browser",
                 ...userErrorToastFields(error),
               }),
             );
@@ -3108,8 +3108,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
                       type: "error",
                       title:
                         operation === "link-pull-request-to-thread"
-                          ? "Unable to link pull request"
-                          : "Unable to unlink pull request",
+                          ? "Could not link pull request"
+                          : "Could not unlink pull request",
                       ...userErrorToastFields(cause),
                     }),
                   );

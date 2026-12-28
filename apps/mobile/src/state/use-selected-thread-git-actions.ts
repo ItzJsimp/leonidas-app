@@ -131,7 +131,7 @@ export function useSelectedThreadGitActions() {
           );
       if (AsyncResult.isFailure(result)) {
         const error = Cause.squash(result.cause);
-        const message = error instanceof Error ? error.message : "Failed to refresh git status.";
+        const message = error instanceof Error ? error.message : "Could not refresh git status.";
         setPendingConnectionError(message);
         return null;
       }

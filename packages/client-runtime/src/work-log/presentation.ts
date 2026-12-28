@@ -177,7 +177,7 @@ function resolveT3McpToolPresentation(
       : status === "completed"
         ? completed
         : status === "failed"
-          ? `Failed to ${action.toLowerCase()}`
+          ? `Could not ${action.toLowerCase()}`
           : status === "declined"
             ? `Declined to ${action.toLowerCase()}`
             : status === "stopped"

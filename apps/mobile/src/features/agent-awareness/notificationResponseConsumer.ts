@@ -10,7 +10,7 @@ export class NotificationNavigationError extends Schema.TaggedError<Notification
   },
 ) {
   override get message(): string {
-    return `Failed to ${this.operation} the last notification response.`;
+    return `Could not ${this.operation} the last notification response.`;
   }
 }
 

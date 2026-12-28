@@ -118,7 +118,7 @@ export function deriveEnvironmentRailStatus(input: {
     return {
       tone: "error",
       label: `${machine}: Offline`,
-      tooltip: "Network is offline. Select to open environment settings.",
+      tooltip: "Network is offline. Select to open computer settings.",
     };
   }
   switch (input.phase) {
@@ -159,7 +159,7 @@ export function deriveEnvironmentRailStatus(input: {
       return {
         tone: "muted",
         label: "No server",
-        tooltip: "No primary server connected. Select to open environment settings.",
+        tooltip: "No primary server connected. Select to open computer settings.",
       };
   }
 }
@@ -231,39 +231,39 @@ export function deriveProvidersRailStatus(
   if (rows.length === 0) {
     return {
       tone: "muted",
-      label: "Providers: None",
-      tooltip: "No AI providers enabled. Select to view provider settings.",
+      label: "AI services: None",
+      tooltip: "No AI services are on. Select to open their settings.",
       rows,
     };
   }
   if (errors > 0) {
     return {
       tone: "error",
-      label: `Providers: ${ready}/${rows.length}`,
-      tooltip: `${ready} ready, ${issues} need attention. Select to inspect providers.`,
+      label: `AI services: ${ready}/${rows.length}`,
+      tooltip: `${ready} ready, ${issues} need attention. Select to see them.`,
       rows,
     };
   }
   if (warnings > 0) {
     return {
       tone: "warning",
-      label: `Providers: ${ready}/${rows.length}`,
-      tooltip: `${ready} ready, ${warnings} need sign-in or setup. Select to inspect providers.`,
+      label: `AI services: ${ready}/${rows.length}`,
+      tooltip: `${ready} ready, ${warnings} need sign-in or setup. Select to see them.`,
       rows,
     };
   }
   if (checking > 0 && ready === 0) {
     return {
       tone: "muted",
-      label: "Providers: Checking",
-      tooltip: "Checking AI provider readiness. Select to view details.",
+      label: "AI services: Checking",
+      tooltip: "Checking the AI services. Select to view details.",
       rows,
     };
   }
   return {
     tone: "success",
-    label: `Providers: ${ready} ready`,
-    tooltip: `${ready} AI ${ready === 1 ? "provider is" : "providers are"} ready. Select to inspect.`,
+    label: `AI services: ${ready} ready`,
+    tooltip: `${ready} AI ${ready === 1 ? "service is" : "services are"} ready. Select to see them.`,
     rows,
   };
 }

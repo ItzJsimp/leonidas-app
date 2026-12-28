@@ -48,7 +48,7 @@ export function connectionFloatingStatus(input: {
         label:
           input.connectionError === null
             ? `Reconnecting to ${environmentLabel}...`
-            : `Failed to connect. Retrying ${environmentLabel}...`,
+            : `Could not connect. Retrying ${environmentLabel}...`,
         onPress: input.onReconnect,
       };
     case "offline":
@@ -58,8 +58,8 @@ export function connectionFloatingStatus(input: {
     case "error":
       return unavailable(
         input.connectionError
-          ? `Failed to connect to ${environmentLabel}: ${input.connectionError}`
-          : `Failed to connect to ${environmentLabel}`,
+          ? `Could not connect to ${environmentLabel}: ${input.connectionError}`
+          : `Could not connect to ${environmentLabel}`,
       );
     case "available":
       return unavailable(`${environmentLabel} is not connected`);

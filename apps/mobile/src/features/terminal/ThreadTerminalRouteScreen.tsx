@@ -189,7 +189,7 @@ class TerminalClipboardReadError extends Schema.TaggedError<TerminalClipboardRea
   { terminalId: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `Failed to read the clipboard for a paste into terminal ${this.terminalId}.`;
+    return `Could not read the clipboard for a paste into terminal ${this.terminalId}.`;
   }
 }
 

@@ -26,7 +26,7 @@ describe("connectionFloatingStatus", () => {
     });
     expect(status("reconnecting", { connectionError: "ECONNREFUSED" })).toMatchObject({
       tone: "reconnecting",
-      label: "Failed to connect. Retrying Mac mini...",
+      label: "Could not connect. Retrying Mac mini...",
     });
   });
 
@@ -40,14 +40,14 @@ describe("connectionFloatingStatus", () => {
       label: "Mac mini is not connected",
     });
     expect(status("error", { connectionError: "handshake timed out" })).toMatchObject({
-      label: "Failed to connect to Mac mini: handshake timed out",
+      label: "Could not connect to Mac mini: handshake timed out",
     });
-    expect(status("error")).toMatchObject({ label: "Failed to connect to Mac mini" });
+    expect(status("error")).toMatchObject({ label: "Could not connect to Mac mini" });
   });
 
   it("falls back to a generic name when the environment has no label", () => {
     expect(status("error", { environmentLabel: null })).toMatchObject({
-      label: "Failed to connect to Computer",
+      label: "Could not connect to Computer",
     });
   });
 

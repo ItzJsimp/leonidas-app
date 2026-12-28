@@ -32,8 +32,8 @@ If a desktop app restarts on its old version, Leonidas tells you the update did
 not apply. It does not install that version again on its own, even when another
 device asks. Use the update button on that machine to retry.
 
-The confirmation counts the running threads that the restarts will interrupt,
-and how many can resume afterwards. See **Continue threads after restarts**
+The confirmation counts the running chats that the restarts will interrupt,
+and how many can resume afterwards. See **Continue chats after restarts**
 below.
 
 ## AI tools update by themselves
@@ -51,29 +51,29 @@ terminal. Turn the setting off if you want to choose each update yourself.
 ## Before you update
 
 Server updates restart the connection and can interrupt active agents and
-terminal commands. Saved threads, settings, and project files remain.
+terminal commands. Saved chats, settings, and project files remain.
 
 **Settings > System > Continue chats after restarts** is on by default.
-It resumes supported active threads after an update, crash, or machine
+It resumes supported active chats after an update, crash, or machine
 restart. Changes are saved to connected environments that support this setting.
 Update older servers first. If a supported environment was offline or has a
 different value, use **Apply to all** in Settings after it connects.
 Leonidas must start again on that machine.
 The setting does not enable automatic startup. Terminal commands may still be
-interrupted, and threads without saved provider resume state need a new message.
-A thread that finished its turn to wait on a monitor, subagent, or background task
+interrupted, and chats without saved provider resume state need a new message.
+A chat that finished its turn to wait on a monitor, subagent, or background task
 is woken and told that this work stopped. A background shell, such as a dev server,
-does not wake it. The thread learns about it with your next message.
+does not wake it. The chat learns about it with your next message.
 Automatic updates wait for a background command that ends on its own, such as a
 test run or a build, for up to 4 hours. They do not wait for a dev server.
 **Restart now** never waits, and shows the commands that it stops.
-A thread is not resumed while it waits for your approval, answer, or secret, or
+A chat is not resumed while it waits for your approval, answer, or secret, or
 while it is archived, snoozed, or settled. After three automatic resumes in a row,
-the thread waits for your next message.
+the chat waits for your next message.
 
 Updates from the previous orchestration system preserve conversation transcripts but cannot carry
-every kind of runtime history forward. Read [Threads from older Leonidas versions](./thread-migration.md)
-before continuing an important older thread.
+every kind of runtime history forward. Read [Chats from older Leonidas versions](./thread-migration.md)
+before continuing an important older chat.
 
 ## When versions don't match
 

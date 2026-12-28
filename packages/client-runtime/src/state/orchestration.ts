@@ -43,7 +43,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         if (Option.isNone(prepared)) {
           return yield* new EnvironmentRpcUnavailableError({
             environmentId: supervisor.target.environmentId,
-            message: "The source environment is not connected.",
+            message: "The source computer is not connected.",
           });
         }
         return yield* fetchEnvironmentThreadTranscript({

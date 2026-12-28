@@ -2041,7 +2041,7 @@ export function LeonidasPullRequestsPage(): ReactElement {
       (error) => {
         toastManager.add({
           type: "error",
-          title: "Failed to copy PR link",
+          title: "Could not copy PR link",
           ...userErrorToastFields(error),
         });
       },

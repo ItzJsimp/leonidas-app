@@ -26,7 +26,7 @@ export class ClipboardWriteError extends Schema.TaggedError<ClipboardWriteError>
   },
 ) {
   override get message(): string {
-    return `Failed to copy ${this.target} to the clipboard.`;
+    return `Could not copy ${this.target} to the clipboard.`;
   }
 }
 
@@ -49,7 +49,7 @@ export class ClipboardReadError extends Schema.TaggedError<ClipboardReadError>()
   },
 ) {
   override get message(): string {
-    return `Failed to read ${this.target} from the clipboard.`;
+    return `Could not read ${this.target} from the clipboard.`;
   }
 }
 

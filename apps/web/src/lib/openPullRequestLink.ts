@@ -251,7 +251,7 @@ export function useOpenPrLink(threadRef?: ScopedThreadRef) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Unable to open pull request link",
+          title: "Could not open pull request link",
           ...userErrorToastFields(error),
         }),
       );

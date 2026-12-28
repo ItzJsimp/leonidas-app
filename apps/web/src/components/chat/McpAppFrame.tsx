@@ -531,7 +531,7 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
           />
         ) : asset._tag === "Failure" || mintFailed ? (
           <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
-            Unable to load the {app.server} app
+            Could not load the {app.server} app
           </p>
         ) : null}
       </div>

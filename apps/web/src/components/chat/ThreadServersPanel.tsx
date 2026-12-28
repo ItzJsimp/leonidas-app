@@ -63,7 +63,7 @@ export function ThreadServersPanel(props: {
   const open = async (server: DiscoveredLocalServer) => {
     const result = await openDiscoveredPort({ threadRef, port: server, openPreview });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure("Unable to open preview", squashAtomCommandFailure(result));
+      reportFailure("Could not open preview", squashAtomCommandFailure(result));
     }
   };
 

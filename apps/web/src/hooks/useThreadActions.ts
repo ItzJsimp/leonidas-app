@@ -402,7 +402,7 @@ export function useThreadActions() {
       action: "Archived",
       claim: action,
       undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
-      failureTitle: "Failed to undo archive",
+      failureTitle: "Could not undo archive",
     });
 
     if (shouldNavigateToDraft) {
@@ -706,7 +706,7 @@ export function useThreadActions() {
         action: "Unpinned",
         claim: action,
         undo: () => pinThread(target, orderKey === undefined ? {} : { orderKey }),
-        failureTitle: "Failed to undo unpin",
+        failureTitle: "Could not undo unpin",
       });
     } else {
       action.finish();

@@ -51,7 +51,7 @@ export const CLAUDE_INSTALL_PROMPT =
 export const CLAUDE_INSTALLED_ELSEWHERE_MESSAGE =
   "Claude is installed, but this account uses a different program path. Open its Settings and clear Binary path.";
 export const CLAUDE_INSTALLING_MESSAGE =
-  "Installing Claude. This takes about 1 minute. You can continue: setup keeps going.";
+  "Installing Claude. This takes about 1 minute. You can continue while setup runs.";
 /** The install message with a running clock, so a slow download never looks frozen. */
 export function describeClaudeInstalling(elapsedSeconds: number): string {
   if (elapsedSeconds < 1) return CLAUDE_INSTALLING_MESSAGE;

@@ -172,7 +172,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         Dialog.alert("Notifications enabled", "Agent notifications are enabled for this device.");
       } else {
         Dialog.alert(
-          "Couldn't finish enabling notifications",
+          "Could not finish enabling notifications",
           "Notification access was granted, but this device could not connect to remote access. Notifications will start after it connects.",
         );
       }
@@ -310,7 +310,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       );
     } else {
       Dialog.alert(
-        "Couldn't finish enabling activity updates",
+        "Could not finish enabling activity updates",
         "This device could not connect to remote access, so activity updates will not appear yet. They will start after it connects.",
       );
     }
@@ -460,7 +460,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               onPress={() => {
                 void openAndroidLiveUpdateSettings().catch(() => {
                   Dialog.alert(
-                    "Couldn't open Settings",
+                    "Could not open Settings",
                     "Open Android Settings, select Leonidas, then enable Live Updates in Notifications.",
                   );
                 });

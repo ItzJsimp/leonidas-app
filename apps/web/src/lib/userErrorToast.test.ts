@@ -67,7 +67,7 @@ describe("userErrorToastFields", () => {
     const onRetry = vi.fn();
     const fields = userErrorToastFields(new TypeError("Failed to fetch"), { onRetry });
     expect(fields.description).toBe(
-      "Leonidas lost its network connection to the server or provider.",
+      "Leonidas lost its connection to the computer or the AI service.",
     );
     expect(fields.actionProps.children).toBe("Try again");
     fields.actionProps.onClick();

@@ -1933,7 +1933,7 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).not.toContain('data-v2-item-type="run_interrupt_request"');
-    expect(markup).not.toContain("Interrupt requested");
+    expect(markup).not.toContain("Stop requested");
     expect(markup).not.toContain("Waiting for the provider to stop.");
     expect(markup).not.toContain("Structured details");
   });

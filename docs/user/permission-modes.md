@@ -1,11 +1,11 @@
 # Permission modes
 
 Permission modes control when an agent needs your approval to act. Choose a mode in the message
-composer. It applies to that thread.
+message box. It applies to that chat.
 
-Set the default for new threads in **Settings > Chats > New chats > Permissions**.
-Projects can override the environment default. New threads use this setting rather than the
-mode of the thread you were viewing. The initial default is **Full access**. Existing threads
+Set the default for new chats in **Settings > Chats > New chats > Permissions**.
+Projects can override the environment default. New chats use this setting rather than the
+mode of the chat you were viewing. The initial default is **Full access**. Existing chats
 and modes you choose in a draft keep their permissions.
 
 | Mode                  | Behavior                                                                              |
@@ -25,10 +25,10 @@ Providers enforce permissions differently. Some read-only actions can proceed in
 including OpenCode and Antigravity, fall back to asking. On Grok, commands its review blocks come
 to you for approval.
 
-Muse Code offers only **Supervised** and **Full access**. A Muse thread already set to another mode
+Muse Code offers only **Supervised** and **Full access**. A Muse chat already set to another mode
 runs in **Supervised**.
 
-Grok offers no **Auto-accept edits**. A Grok thread already set to it runs in **Supervised**. Grok
+Grok offers no **Auto-accept edits**. A Grok chat already set to it runs in **Supervised**. Grok
 file-change approvals offer **Allow all edits this session**. Its command approvals have no
 session-wide choice, because Grok would remember that command for the whole project.
 

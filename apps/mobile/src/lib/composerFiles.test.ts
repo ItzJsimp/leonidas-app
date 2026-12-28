@@ -292,7 +292,7 @@ describe("composer file attachments", () => {
       const result = await pickComposerImages({ existingCount: 0 });
 
       expect(result.images).toEqual([expect.objectContaining({ name: "photo.jpg" })]);
-      expect(result.error).toBe("Failed to read 'missing.gif'.");
+      expect(result.error).toBe("Could not read 'missing.gif'.");
     });
 
     it("reports a photo the native renderer cannot decode", async () => {
@@ -306,7 +306,7 @@ describe("composer file attachments", () => {
 
       await expect(pickComposerImages({ existingCount: 0 })).resolves.toEqual({
         images: [],
-        error: "Failed to read 'photo.HEIC'.",
+        error: "Could not read 'photo.HEIC'.",
       });
     });
   });

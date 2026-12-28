@@ -90,7 +90,7 @@ async function applyClientTracingConfig(config: ClientTracingConfig): Promise<vo
     if (generation === configurationGeneration) {
       const error = squashAtomCommandFailure(delegateResult);
       const tracesUrl = new URL(otlpTracesUrl);
-      console.warn("Failed to configure client tracing exporter", {
+      console.warn("Could not configure client tracing exporter", {
         scheme: tracesUrl.protocol.replace(/:$/, ""),
         host: tracesUrl.hostname,
         port: tracesUrl.port || undefined,

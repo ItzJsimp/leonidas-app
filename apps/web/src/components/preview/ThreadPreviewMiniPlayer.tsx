@@ -170,7 +170,7 @@ function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly 
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: serverTab ? "Unable to pop out preview" : "Unable to update popped-out preview",
+        title: serverTab ? "Could not pop out preview" : "Could not update popped-out preview",
         ...userErrorToastFields(error),
       });
     }

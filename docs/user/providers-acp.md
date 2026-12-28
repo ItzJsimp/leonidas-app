@@ -2,7 +2,7 @@
 
 Leonidas can run installed ACP commands or coding agents from the official
 [ACP Registry](https://agentclientprotocol.com/get-started/registry). Registry agents bring their
-own models, tools, and sign-in, while Leonidas provides projects, threads, checkpoints, and task
+own models, tools, and sign-in, while Leonidas provides projects, chats, checkpoints, and task
 delegation.
 
 Google Antigravity is available through its official `antigravity-acp` Registry entry. Add it like
@@ -67,7 +67,7 @@ through environment variables still take those keys in the instance's environmen
 A configured environment or agent home applies to both sign-in and chat.
 
 If the agent advertises logout, choose **Sign out**. Changing a shared agent login stops running
-threads for instances of that same agent on the environment. Thread history and workspace files
+chats for instances of that same agent on the environment. Chat history and workspace files
 are kept. ACP does not describe account isolation, so adding another instance does not guarantee
 a separate account. Use the agent's own configuration to isolate accounts when supported.
 
@@ -81,7 +81,7 @@ The model picker lists the models the agent reports. If the agent reports none, 
 your own model IDs under **Custom models** in the instance settings.
 
 Other settings the agent offers, such as reasoning effort or approval mode, appear in the
-composer's model options menu like they do for built-in providers. Agents with their own plan and
+message box's model options menu like they do for built-in providers. Agents with their own plan and
 build modes follow Leonidas's Plan and Build toggle. Models and options that change while an agent
 is running update the picker without waiting for another provider probe.
 
@@ -93,12 +93,12 @@ running. Commands the agent names with a `$` prefix appear in Leonidas's `$` ski
 ## Native sessions
 
 When an agent advertises ACP session listing and import support, expand its provider card,
-choose a project, and select **List sessions**. Importing one creates a deterministic Leonidas thread
-backed by that native session. Importing the same agent session again returns the existing thread,
+choose a project, and select **List sessions**. Importing one creates a deterministic Leonidas chat
+backed by that native session. Importing the same agent session again returns the existing chat,
 including when another client performs the import.
 
-The thread keeps the native session's title and last-update value as provider metadata without
-overwriting a title you set in Leonidas. Agents that report ACP context usage drive the composer's
+The chat keeps the native session's title and last-update value as provider metadata without
+overwriting a title you set in Leonidas. Agents that report ACP context usage drive the message box's
 context meter and cumulative cost metadata. Text resources and links render as assistant output.
 Binary resources, images, and audio that Leonidas cannot render yet appear as explicit placeholders
 instead of disappearing.
@@ -110,12 +110,12 @@ approval rules. They start in their own default mode, and their mode picker in t
 menu switches it. How far an agent is confined depends on that mode and the agent's own settings,
 so use its sandbox and permission controls when that matters.
 
-When a registry agent asks for approval, Leonidas answers by the thread's
+When a registry agent asks for approval, Leonidas answers by the chat's
 [permission mode](./permission-modes.md): **Supervised** shows the request in the conversation,
 **Auto-accept edits** approves edits and shows the rest, and **Auto** and **Full access** approve
 automatically. File reads and searches never wait for approval.
 
-Devin runs its commands through Leonidas's terminals, and those commands follow the thread's
+Devin runs its commands through Leonidas's terminals, and those commands follow the chat's
 permission mode. For other agents, Leonidas shows the command, output, and exit status the agent
 reports but does not run or stop their terminals.
 
@@ -129,7 +129,7 @@ Checkpoint rollback restores your files as usual. ACP agents cannot rewind their
 so the next turn after a rollback starts a fresh agent session that no longer remembers the
 conversation from before the checkpoint.
 
-Registry instances are not used for Leonidas's app-owned text generation, such as thread titles, commit
+Registry instances are not used for Leonidas's app-owned text generation, such as chat titles, commit
 messages, branch names, or pull request descriptions. Configure a text-generation-capable provider
 for those actions.
 

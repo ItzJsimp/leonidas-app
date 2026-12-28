@@ -110,7 +110,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
             JSON.stringify(Object.entries(input.cursors).sort()) ===
               JSON.stringify(Object.entries(next.nextCursors).sort())
           )
-            throw new Error("Couldn't advance the list. Try again.");
+            throw new Error("Could not advance the list. Try again.");
         }),
       );
       if (requests.current.page === controller) delete requests.current.page;
@@ -268,7 +268,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
           {
             environmentId: target.environmentId,
             projectTitle: "",
-            message: cause instanceof Error ? cause.message : "Couldn't load pull requests.",
+            message: cause instanceof Error ? cause.message : "Could not load pull requests.",
           },
         ];
       }),
@@ -302,7 +302,7 @@ function requestErrors(results: readonly PromiseSettledResult<unknown>[]) {
           ? [
               result.reason instanceof Error
                 ? result.reason.message
-                : "Couldn't load pull requests.",
+                : "Could not load pull requests.",
             ]
           : [],
       )

@@ -7,7 +7,7 @@ environment, then run `muse login` as the account that runs Leonidas.
 Open **Settings > AI accounts** in the web or desktop app, select the environment,
 and enable **Muse Code**. Set **Binary path** if Muse is not on the host's `PATH`.
 Refresh provider status after installation or login, then select Muse in a
-thread's model picker.
+chat's model picker.
 
 Provider status does not check your login. If you are signed out, messages
 fail until you run `muse login` on the host.
@@ -36,7 +36,7 @@ becomes unavailable.
 
 Models and reasoning choices come from Muse on the selected host. After changing
 Muse configuration, refresh provider status in **Settings > AI accounts**. On
-mobile, pull down in thread settings to refresh models. If a saved model becomes
+mobile, pull down in chat settings to refresh models. If a saved model becomes
 unavailable, select an available model before sending another message.
 
 Muse can list models that your account cannot use. If a message fails with
@@ -53,7 +53,7 @@ does not offer a separate Plan mode in Leonidas.
 Muse can use Leonidas's tools. If Muse cannot reach them, the turn continues
 without them. Switching providers can pass conversation context as a handoff.
 
-Muse skills do not appear in the composer's `$` menu. Muse still loads them
+Muse skills do not appear in the message box's `$` menu. Muse still loads them
 itself. Manage them with `muse skills` on the host.
 
 Forking a Muse conversation starts a new session with a copy of the conversation
@@ -64,4 +64,4 @@ available. Updates can run from **Settings > AI accounts** when Leonidas recogni
 the Muse launcher. Otherwise update Muse on that host manually.
 
 To stop using Muse in an environment, disable it in **Settings > AI accounts**.
-This keeps the host's Muse login, thread history, and workspace files.
+This keeps the host's Muse login, chat history, and workspace files.

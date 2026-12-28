@@ -479,7 +479,7 @@ describe("browser recording", () => {
         operation: "capture-media-stream",
         tabId: "recording-tab",
         message:
-          "Unable to start the preview video source. Make sure the capture host is unlocked " +
+          "Could not start the preview video source. Make sure the capture host is unlocked " +
           "and its display is on, then retry. NotReadableError: Could not start video source",
         cause: cleanupFails ? { cause, errors: [cause, cleanupCause] } : cause,
       });

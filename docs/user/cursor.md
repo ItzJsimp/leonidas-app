@@ -26,29 +26,29 @@ CLI login are separate. A configured `CURSOR_API_KEY` overrides browser sign-in.
 to use the browser flow.
 
 Use **Change account** or **Sign out** in the same settings section. Both stop that
-instance's running threads and keep their history. Sign-out forgets the saved credential. To revoke
+instance's running chats and keep their history. Sign-out forgets the saved credential. To revoke
 the generated key before it expires, remove it from your Cursor dashboard's API keys.
 
 ## V2 Capability Mapping
 
 The adapter supports:
 
-- creating and resuming local Cursor agent threads;
+- creating and resuming local Cursor agent chats;
 - changing the model and model parameters between turns;
 - assistant text, reasoning, tool activity, plans, and todo streaming;
-- thread-scoped Leonidas MCP tools;
+- chat-scoped Leonidas MCP tools;
 - image attachments;
 - interruption, queued app messages, and orchestrator-owned interrupt/restart steering;
 - provider conversation snapshots through `Agent.messages.list()`;
-- Cursor `task` subagents, projected as read-only child app threads with their tool activity and
+- Cursor `task` subagents, projected as read-only child app chats with their tool activity and
   final result.
 
 The public SDK does not currently expose native agent fork, conversation rollback, active steering,
 or interactive approval callbacks. Direct active steering is advertised as unsupported, while V2
 steering uses the orchestrator's interrupt-and-restart path and preserves the app run identity across
-provider turns. Same-provider Cursor forks use the orchestrator's portable full-thread context
+provider turns. Same-provider Cursor forks use the orchestrator's portable full-chat context
 handoff into a fresh Cursor agent. The SDK has in-process custom callback tools, but the V2 adapter
-intentionally uses the authenticated, thread-scoped MCP server instead.
+intentionally uses the authenticated, chat-scoped MCP server instead.
 
 Portable handoffs summarize eligible timeline items and can omit the end of long messages. Read
 [Context in portable handoffs](./portable-handoffs.md) before using a fork for work whose exact
@@ -56,8 +56,8 @@ instructions must carry forward.
 
 Cursor task events include an `agentId`, but the local SDK does not register that identifier as a
 resumable agent: `Agent.resume()` returns `AgentNotFoundError`. The adapter therefore does not attach
-a provider thread to native task projections or advertise subagent thread IDs. A projected child is
-read-only: send messages from the parent thread.
+a provider chat to native task projections or advertise subagent thread IDs. A projected child is
+read-only: send messages from the parent chat.
 
 Runtime modes map to the controls the local SDK exposes: full access disables its sandbox, while
 restricted modes normally enable it. On Windows, Auto and Supervised run without filesystem
@@ -70,7 +70,7 @@ control Auto-review, which is not represented as an interactive Leonidas approva
 The existing Cursor binary path and API endpoint settings belong to the CLI/ACP integration. Cursor
 V2 execution does not launch that binary, and the SDK does not expose an API endpoint override.
 
-## Replay And Live Testing
+## Replay and live testing
 
 Cursor replay fixtures preserve the SDK boundary: agent open/resume, sends, ordered `onDelta`
 updates, terminal results, cancellation, message snapshots, and close. The real V2 adapter,

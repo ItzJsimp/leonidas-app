@@ -346,23 +346,17 @@ function ProvidersRailItem({
     <Popover open={open} onOpenChange={setOpen}>
       <Tip text={status.tooltip}>
         <PopoverTrigger
-          render={
-            <button
-              type="button"
-              aria-label={`AI providers status: ${status.label}`}
-              className={ITEM_CLASS}
-            />
-          }
+          render={<button type="button" aria-label={status.label} className={ITEM_CLASS} />}
         >
           <CpuIcon aria-hidden className="size-3 shrink-0" />
           <StatusDot tone={status.tone} />
           <span className="tabular-nums">{status.label}</span>
         </PopoverTrigger>
       </Tip>
-      <PopoverPopup side="top" align="start" width="sm" aria-label="AI provider status">
+      <PopoverPopup side="top" align="start" width="sm" aria-label="AI service status">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">AI Providers</h2>
+            <h2 className="text-sm font-semibold text-foreground">AI services</h2>
             <span className="text-xs text-muted-foreground">{status.label}</span>
           </div>
           {status.rows.length > 0 ? (
@@ -386,7 +380,7 @@ function ProvidersRailItem({
             </ul>
           ) : (
             <p className="text-xs text-muted-foreground">
-              No AI providers are enabled on this server.
+              No AI services are on for this computer.
             </p>
           )}
           <div className="flex items-center border-t border-border pt-2.5">
@@ -395,7 +389,7 @@ function ProvidersRailItem({
               variant="outline"
               render={<Link to="/settings/providers" onClick={() => setOpen(false)} />}
             >
-              Manage providers
+              Manage AI accounts
             </Button>
           </div>
         </div>

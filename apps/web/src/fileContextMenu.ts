@@ -131,7 +131,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
         action === "open"
           ? "Could not open file"
           : reveal
-            ? "Unable to reveal file"
+            ? "Could not reveal file"
             : `Could not open in ${EDITOR_LABEL_BY_ID.get(editor) ?? editor}`,
       description: absolutePath,
     });

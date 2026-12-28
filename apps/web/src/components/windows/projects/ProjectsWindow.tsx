@@ -79,8 +79,8 @@ function ProjectFolders() {
             <FolderKanbanIcon aria-hidden className="size-6 text-muted-foreground" />
             <p className="text-sm font-medium">No projects yet</p>
             <p className="max-w-sm text-sm text-muted-foreground">
-              A project is a folder for one topic: its goal, rules and notes. A chat in it reads
-              only that folder, so answers improve and cost less.
+              A project is a folder for one topic. It holds the goal, rules and notes. A chat in it
+              reads only that folder, so answers improve and cost less.
             </p>
             <div className="mt-1 flex gap-2">
               {canMakeProject ? (

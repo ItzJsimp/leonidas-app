@@ -587,7 +587,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
       toastManager.add({
         type: "info",
         title: "Title unchanged",
-        description: "The current title still fits this thread.",
+        description: "The current title still fits this chat.",
       });
     }
   }, [isRegeneratingTitle, thread.title]);

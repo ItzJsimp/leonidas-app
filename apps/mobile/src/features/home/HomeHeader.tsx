@@ -194,7 +194,7 @@ export function HomeHeader(props: HomeHeaderProps) {
                 onPress={() => props.onEnvironmentChange(null)}
                 subtitle="Show chats from every computer"
               >
-                <Toolbar.Label>All environments</Toolbar.Label>
+                <Toolbar.Label>All computers</Toolbar.Label>
               </Toolbar.MenuAction>
               {props.environments.map((environment) => (
                 <Toolbar.MenuAction

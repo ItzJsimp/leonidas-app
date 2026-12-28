@@ -46,7 +46,7 @@ export function ThreadCommandOutput(props: {
   );
   if (text.length === 0) {
     const message = error
-      ? `Couldn't load output: ${error}`
+      ? `Could not load output: ${error}`
       : data === null
         ? "Loading output…"
         : data.running

@@ -64,7 +64,7 @@ describe("compatibility banners", () => {
       version: "2.0.3",
       status: "error",
       auth: { status: "unknown" },
-      message: "Failed to load OpenCode provider inventory: Timed out waiting for server start.",
+      message: "Could not load OpenCode provider inventory: Timed out waiting for server start.",
       compatibilityAdvisory: {
         status: "broken",
         message,

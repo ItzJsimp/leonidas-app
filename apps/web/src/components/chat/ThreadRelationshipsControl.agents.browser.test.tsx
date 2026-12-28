@@ -511,7 +511,7 @@ it("groups and counts a workflow by its run status instead of its coordinator ch
   };
   await update();
   expect(heading()).toBe("Subagents");
-  expect(text()).toContain("Earlier subagents");
+  expect(text()).toContain("Earlier helpers");
   expect(allByLabel("Open Checker chat")).toHaveLength(0);
   await click(sectionToggle(false));
   expect(byLabel("Expand Checkout review")).toBeDefined();
@@ -707,7 +707,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   };
   await update();
   expect(heading()).toBe("Subagents");
-  expect(text()).toContain("Earlier subagents 1");
+  expect(text()).toContain("Earlier helpers 1");
   expect(text()).not.toContain("Checker");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
@@ -718,7 +718,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   expect(text()).not.toContain("Worker");
   await click(sectionToggle(true));
   expect(text()).not.toContain("Checker");
-  expect(text()).toContain("Earlier subagents 1");
+  expect(text()).toContain("Earlier helpers 1");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
 

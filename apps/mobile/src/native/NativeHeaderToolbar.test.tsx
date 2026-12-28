@@ -60,7 +60,7 @@ function renderDocument(path: string, placement: Placement) {
 // read. React restores a context's default outside render, so layout effects see it.
 const ContainerStateContext = createContext<object>({
   get getIsInitial(): never {
-    throw new Error("Couldn't find a navigation context.");
+    throw new Error("Could not find a navigation context.");
   },
 });
 const containerState = {};

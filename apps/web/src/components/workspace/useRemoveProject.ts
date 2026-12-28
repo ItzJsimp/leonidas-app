@@ -106,7 +106,7 @@ export function useRemoveProject(threads: ReadonlyArray<ProjectThread>) {
       if (result._tag === "Failure") {
         if (isAtomCommandInterrupted(result)) return;
         const error = squashAtomCommandFailure(result);
-        console.error("Failed to remove project", {
+        console.error("Could not remove project", {
           projectId: project.id,
           environmentId: project.environmentId,
           ...safeErrorLogAttributes(error),

@@ -74,7 +74,7 @@ export function connectionStatusText(connection: EnvironmentConnectionPresentati
       return "Connecting...";
     case "reconnecting":
       return connection.error
-        ? `Failed to connect. Reconnecting... Reason: ${connection.error}`
+        ? `Could not connect. Reconnecting... Reason: ${connection.error}`
         : "Reconnecting...";
     case "connected":
       return "Connected";
@@ -89,7 +89,7 @@ export function connectionStatusText(connection: EnvironmentConnectionPresentati
 
 export function connectionStatusTitle(connection: EnvironmentConnectionPresentation): string {
   if (connection.phase === "reconnecting" && connection.error) {
-    return "Failed to connect. Reconnecting...";
+    return "Could not connect. Reconnecting...";
   }
   return connectionStatusText({ ...connection, error: null });
 }

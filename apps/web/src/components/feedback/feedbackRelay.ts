@@ -63,10 +63,10 @@ export async function submitFeedback(report: FeedbackReport): Promise<SubmitResu
     if (response.status === 429) {
       return { ok: false, error: "Too many reports just now. Try again in a minute." };
     }
-    if (!response.ok) return { ok: false, error: `Couldn't send (${response.status}).` };
+    if (!response.ok) return { ok: false, error: `Could not send (${response.status}).` };
     sendUsageEvent("feedback_sent");
     return { ok: true };
   } catch {
-    return { ok: false, error: "Couldn't reach the feedback service. Check your connection." };
+    return { ok: false, error: "Could not reach the feedback service. Check your connection." };
   }
 }

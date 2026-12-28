@@ -251,7 +251,7 @@ export function AcpSessionManagementSection(props: {
     if (!parsedHeaders.ok) {
       toastManager.add({
         type: "error",
-        title: "Invalid provider headers",
+        title: "These headers are not valid",
         description: parsedHeaders.error,
       });
       return;

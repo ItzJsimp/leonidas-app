@@ -287,7 +287,7 @@ function buildUserError(
         kind,
         detail,
         title: "The connection dropped.",
-        reason: "Leonidas lost its network connection to the server or provider.",
+        reason: "Leonidas lost its connection to the computer or the AI service.",
         action: options.canRetry ? RETRY : RELOAD,
       };
     case "unknown":

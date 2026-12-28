@@ -33,7 +33,7 @@ describe("saved cloud environment connection presentation", () => {
     ).toEqual({
       buttonLabel: "Reconnecting…",
       statusText:
-        "Failed to connect. Reconnecting... Reason: Relay environment endpoint is unavailable.",
+        "Could not connect. Reconnecting... Reason: Relay environment endpoint is unavailable.",
       tone: "connecting",
     });
   });

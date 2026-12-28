@@ -81,7 +81,7 @@ export function useProjectCommands() {
       return environment?.connection.phase !== "connected" || !environment.serverConfig;
     });
     if (unavailable) {
-      const label = unavailable.environmentLabel ?? "the selected environment";
+      const label = unavailable.environmentLabel ?? "the selected computer";
       reportFailure(
         failureTitle,
         AsyncResult.failure(Cause.fail(new Error(`Connect ${label} and try again.`))),

@@ -9,7 +9,7 @@ which models and account access are available through this agent.
 On web or desktop, open **Settings > AI accounts**, choose the environment that runs
 your project, and enable Antigravity. Install its runtime there, then choose
 **Sign in** and complete the browser sign-in. Wait for Leonidas to confirm
-account access and load models before starting a thread. Once the runtime is installed,
+account access and load models before starting a chat. Once the runtime is installed,
 you can also sign in from **Settings > AI accounts** in the mobile app.
 
 Installation continues if you leave settings or reconnect. Setup requires
@@ -66,10 +66,10 @@ Set **Binary path** to the ACP executable on the environment and update it yours
 Leave the field blank to use the managed runtime, or a compatible executable on
 `PATH` if no managed runtime is installed.
 
-## Models and threads
+## Models and chats
 
 The model list comes from your Antigravity account and can differ from other
-Antigravity apps. A resumed thread keeps its selected model. If access to that
+Antigravity apps. A resumed chat keeps its selected model. If access to that
 model ends, select another available model before continuing.
 
 Use Antigravity's native `/plan` command for planning. Leonidas's separate Plan mode
@@ -78,8 +78,8 @@ Questions with fixed choices still need one of the offered answers, even in
 **Full access**.
 
 Leonidas keeps conversation history and file diffs, but Antigravity cannot rewind
-its conversation. Reverting a thread or editing and resubmitting an earlier turn
-is unavailable. Continue with a follow-up message or start a new thread.
+its conversation. Reverting a chat or editing and resubmitting an earlier turn
+is unavailable. Continue with a follow-up message or start a new chat.
 
 ### Skills and attachments
 
@@ -115,8 +115,8 @@ runtimes are shared on the environment.
 | Sign out                  | Stops the instance's sessions and removes its saved Google login. |
 | Remove downloaded runtime | Removes the shared installation and keeps Google credentials.     |
 
-All three keep thread history and workspace files. Sending `/logout` by itself in
-a thread signs out its instance, including stopping that instance's other sessions.
+All three keep chat history and workspace files. Sending `/logout` by itself in
+a chat signs out its instance, including stopping that instance's other sessions.
 Sign out, then sign in again to replace an account.
 
 Before removing a managed runtime, disable its instances and cancel any active
@@ -133,7 +133,7 @@ A server restart keeps your Google sign-in. The provider shows the saved account
 until a session, a refresh, or a sign-out reports something new.
 
 To check access and reload models, use **Refresh provider status** in web or desktop
-provider settings, or **Refresh models** in mobile thread settings. If asked to
+provider settings, or **Refresh models** in mobile chat settings. If asked to
 sign in again, use provider settings on web or desktop, or **AI accounts** on mobile.
 
 If Google reports `SUBSCRIPTION_REQUIRED`, an account restriction, or a usage limit,

@@ -491,7 +491,7 @@ describe("project settings scope", () => {
     await expect
       .element(page.getByRole("button", { name: "Environment scope: remote" }))
       .toBeVisible();
-    await userEvent.click(page.getByRole("button", { name: "Show all environments" }));
+    await userEvent.click(page.getByRole("button", { name: "Show all computers" }));
 
     await expect
       .element(page.getByRole("textbox", { name: "Project name" }))

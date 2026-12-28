@@ -10,7 +10,7 @@ export class CopyTextClipboardWriteError extends Schema.TaggedError<CopyTextClip
   },
 ) {
   override get message(): string {
-    return `Failed to copy ${this.target} to the clipboard.`;
+    return `Could not copy ${this.target} to the clipboard.`;
   }
 }
 
@@ -23,7 +23,7 @@ export class CopyTextHapticFeedbackError extends Schema.TaggedError<CopyTextHapt
   },
 ) {
   override get message(): string {
-    return `Failed to trigger ${this.feedback} haptic feedback after copying ${this.target}.`;
+    return `Could not trigger ${this.feedback} haptic feedback after copying ${this.target}.`;
   }
 }
 

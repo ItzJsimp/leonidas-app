@@ -45,19 +45,19 @@ it("offers at turn 30, sends only on click and keeps dismissal across remounts",
     await act(async () => root.render(<Fixture count={29} />));
     expect(host.textContent).toBe("");
     await act(async () => root.render(<Fixture count={30} />));
-    expect(host.textContent).toContain("30 turns");
+    expect(host.textContent).toContain("30 replies");
     expect(host.textContent).toContain("Handoff");
     expect(send).not.toHaveBeenCalled();
     await act(async () => host.querySelector("button")!.click());
     expect(send).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain("30 turns");
+    expect(host.textContent).toContain("30 replies");
     await act(async () => host.querySelector("button")!.click());
     expect(send).toHaveBeenCalledTimes(2);
     expect(host.textContent).toBe("");
     await act(async () => root.render(<Fixture key="remount" count={31} />));
     expect(host.textContent).toBe("");
     await act(async () => root.render(<Fixture count={30} chatKey="other" />));
-    expect(host.textContent).toContain("30 turns");
+    expect(host.textContent).toContain("30 replies");
   } finally {
     await act(async () => root.unmount());
     localStorage.clear();

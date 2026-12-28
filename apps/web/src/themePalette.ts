@@ -1165,7 +1165,7 @@ export class ThemeLibraryStorageError extends Schema.TaggedError<ThemeLibrarySto
 ) {
   override get message(): string {
     const direction = this.operation === "read" ? "from" : "to";
-    return `Failed to ${this.operation} the theme library ${direction} ${this.storageKey}.`;
+    return `Could not ${this.operation} the theme library ${direction} ${this.storageKey}.`;
   }
 }
 

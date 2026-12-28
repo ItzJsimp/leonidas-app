@@ -113,7 +113,7 @@ export class ThemeStorageError extends Schema.TaggedError<ThemeStorageError>()(
   },
 ) {
   override get message(): string {
-    return `Failed to ${this.operation} theme preference for ${this.storageKey}.`;
+    return `Could not ${this.operation} theme preference for ${this.storageKey}.`;
   }
 }
 
@@ -127,7 +127,7 @@ export class DesktopThemeSyncError extends Schema.TaggedError<DesktopThemeSyncEr
   },
 ) {
   override get message(): string {
-    return `Failed to sync the ${this.theme} theme to the desktop shell.`;
+    return `Could not sync the ${this.theme} theme to the desktop shell.`;
   }
 }
 

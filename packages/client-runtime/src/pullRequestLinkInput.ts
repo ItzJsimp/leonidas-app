@@ -82,7 +82,7 @@ export function resolveLinkPullRequestInput(input: {
   const url = parseChangeRequestUrl(parsed);
   if (url !== null) {
     if (!input.hasProject({ ...url, url: parsed })) {
-      return { error: `No project in this environment can read ${url.host}/${url.repository}.` };
+      return { error: `No project on this computer can read ${url.host}/${url.repository}.` };
     }
     return {
       link: { host: url.host, repository: url.repository, number: url.number, url: parsed },
@@ -93,7 +93,7 @@ export function resolveLinkPullRequestInput(input: {
   if (input.project === null) {
     return {
       error:
-        "Paste the full pull request URL; this thread has no repository to resolve the number against.",
+        "Paste the full pull request URL. This chat has no repository to look up the number in.",
     };
   }
   const webUrl = input.project.webUrl(number);

@@ -37,7 +37,7 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        "Couldn't update this pull request",
+        "Could not update this pull request",
         cause instanceof Error ? cause.message : "Try again.",
       );
       return;

@@ -1644,7 +1644,7 @@ function WorkspaceLargeTextPreview(props: {
   if (assetUrl._tag === "Failure")
     return (
       <FileSurfaceFailure
-        message="Unable to load file preview."
+        message="Could not load file preview."
         onRetry={() => {
           setRevision((value) => value + 1);
           void refreshAssetUrl().catch(showError);
@@ -1677,7 +1677,7 @@ function WorkspaceLargeTextPreview(props: {
             setSaving(true);
             void (async () => {
               const url = await refreshAssetUrl();
-              if (!url) throw new Error("Reconnect to the environment and try again.");
+              if (!url) throw new Error("Reconnect to the computer and try again.");
               const response = await fetch(url);
               if (!response.ok) throw new Error("The file could not be loaded. Try again.");
               const downloadUrl = URL.createObjectURL(await response.blob());

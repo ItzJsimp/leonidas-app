@@ -334,7 +334,7 @@ export function ThreadRelationshipsPanel(props: {
   const groups = [
     { id: "related", label: null, rows: related, expanded: true },
     { id: "active", label: null, rows: active, expanded: true },
-    { id: "previous", label: "Earlier subagents", rows: previous, expanded: false },
+    { id: "previous", label: "Earlier helpers", rows: previous, expanded: false },
   ];
   const runningCount =
     (projection?.subagents.filter(
@@ -417,7 +417,7 @@ export function ThreadRelationshipsPanel(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-lineage-heading"
-      title={runningCount > 0 ? `Subagents · ${runningCount} running` : "Subagents"}
+      title={runningCount > 0 ? `Helpers · ${runningCount} running` : "Helpers"}
       data-thread-relationships-panel
       actions={
         canDetach ? (

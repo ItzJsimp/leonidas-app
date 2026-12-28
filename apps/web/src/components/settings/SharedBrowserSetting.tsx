@@ -102,7 +102,7 @@ export function SharedBrowserSetting() {
           ) : null}
           {enabled && !thread ? (
             <span className="block">
-              Create a thread on the selected server, then open the shared browser.
+              Create a chat on the selected computer, then open the shared browser.
             </span>
           ) : null}
           <span className="block" role="status">
