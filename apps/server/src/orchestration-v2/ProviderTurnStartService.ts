@@ -1,3 +1,4 @@
+import { handoffProviderText } from "@t3tools/shared/handoffCommand";
 import { blockedSkillsFrom } from "@t3tools/shared/skillBlocks";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { routeSubagentMentions } from "../subagents/subagentMentions.ts";
@@ -972,7 +973,7 @@ export const layer: Layer.Layer<
       );
       const userText = routeSubagentMentions(
         projectComposerContextForProvider({
-          text: message.text,
+          text: handoffProviderText(message.id, message.text),
           records: message.context?.records ?? [],
         }),
         (name) => isEnabledSubagent(resolvedRuntimePolicy.cwd, name),

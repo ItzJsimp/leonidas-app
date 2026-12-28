@@ -6,11 +6,11 @@ vi.mock("../state/entities", () => ({ readProject: () => null }));
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import {
-  buildHandoffRequest,
   buildNewChatPrompt,
   continuedFromThreadId,
   createHandoffDraft,
   extractResumePrompt,
+  hasUnfinishedRun,
   readHandoffRun,
 } from "./handoffToNewChat";
 
@@ -29,11 +29,22 @@ const projection = (status: string, replies: ReadonlyArray<string>, streaming = 
     })),
   }) as unknown as Projection;
 
-it("calls the skill when it is installed, and carries the steps when it is not", () => {
-  expect(buildHandoffRequest(["session-handoff"])).toMatch(/^\$session-handoff /);
-  const plain = buildHandoffRequest([]);
-  expect(plain).not.toContain("$session-handoff");
-  expect(plain).toContain("handoff-docs/");
+it("drops a command taken off the queue, and follows one sent into the running reply", () => {
+  const cancelled = { id: runId, userMessageId: messageId, status: "cancelled", startedAt: null };
+  const gone = { runs: [cancelled], turnItems: [] } as unknown as Projection;
+  expect(readHandoffRun(gone, messageId)).toEqual({ status: "removed" });
+
+  const other = RunId.make("run-2");
+  const moved = {
+    runs: [cancelled, { id: other, status: "running" }],
+    turnItems: [{ type: "user_message", messageId, runId: other }],
+  } as unknown as Projection;
+  expect(readHandoffRun(moved, messageId)).toEqual({ status: "working" });
+});
+
+it("holds an in-chat handoff while any run is unfinished", () => {
+  expect(hasUnfinishedRun([{ status: "completed" }, { status: "queued" }])).toBe(true);
+  expect(hasUnfinishedRun([{ status: "completed" }, { status: "cancelled" }])).toBe(false);
 });
 
 it("takes the last text block and skips answer blocks", () => {
