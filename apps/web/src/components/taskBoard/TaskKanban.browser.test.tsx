@@ -56,6 +56,7 @@ async function board(over: Partial<Parameters<typeof TaskKanbanView>[0]> = {}) {
         onOverridesChange={() => {}}
         folded={["done"]}
         columns={["status", "priority", "project"]}
+        colorRules={[]}
         manual={false}
         context={
           {

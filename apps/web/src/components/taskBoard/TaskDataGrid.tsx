@@ -4,11 +4,19 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  CalendarDaysIcon,
   ChevronDownIcon,
+  CircleDotIcon,
+  FlagIcon,
+  FolderIcon,
+  ListChecksIcon,
   MoveHorizontalIcon,
   PencilIcon,
   PlusIcon,
   TableIcon,
+  TagIcon,
+  TypeIcon,
+  UserIcon,
 } from "lucide-react";
 import {
   useRef,
@@ -23,6 +31,7 @@ import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
+import type { ColorRule } from "./colorRules.logic";
 import { DataRow, type RowAction } from "./TaskDataRow";
 import { useElementWidth } from "./useElementWidth";
 import { RowDropLine } from "./TaskRowMove";
@@ -70,7 +79,16 @@ const RESIZE_MIN_WIDTH = 900;
 /** Arrow keys on a focused resize handle step the width by this much (px). */
 const KEY_STEP = 16;
 const DRAG_SLOP = 4;
-const ROW_HEIGHT: Record<RowLayout, number> = { grid: 40, stacked: 62, card: 116 };
+const ROW_HEIGHT: Record<RowLayout, number> = { grid: 36, stacked: 62, card: 116 };
+const COLUMN_ICON: Partial<Record<TaskColumn | "title", typeof TypeIcon>> = {
+  title: TypeIcon,
+  status: CircleDotIcon,
+  priority: FlagIcon,
+  project: FolderIcon,
+  owner: UserIcon,
+  due: CalendarDaysIcon,
+  gates: ListChecksIcon,
+};
 /** The columns a header click can sort by, and the sort each one sets. */
 const SORT_OF: Partial<Record<TaskColumn | "title", TaskSort>> = {
   title: "title",
@@ -256,18 +274,23 @@ function HeaderRow(props: {
     const sort = SORT_OF[id];
     const active = props.sortable && sort !== undefined && props.sort === sort;
     const property = id === "title" ? null : id;
+    const Icon = COLUMN_ICON[id] ?? TagIcon;
     return (
       <div
         key={id}
         role="columnheader"
         data-col={id}
         aria-sort={active ? (sort === "priority" ? "descending" : "ascending") : undefined}
-        className="group/head relative flex min-w-0 items-center gap-1"
+        className={cn(
+          "group/head relative flex h-full min-w-0 items-center gap-1",
+          property && "border-l border-border pl-2",
+        )}
         onPointerDown={property ? (event) => startMove(property, event) : undefined}
         onClickCapture={(event) => {
           if (moved.current) event.stopPropagation();
         }}
       >
+        <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         {sort ? (
           <button
             type="button"
@@ -444,6 +467,9 @@ export function TaskDataGrid(props: {
   empty: TasksEmptyContext;
   checked: ReadonlySet<string>;
   onCheck: (id: string) => void;
+  colorRules: ReadonlyArray<ColorRule>;
+  /** Null when the user cannot add a task here. */
+  onAdd: (() => void) | null;
 }) {
   const { tasks, sections, groupBy, context, actions, selectedId } = props;
   const { ref: sizeRef, width } = useElementWidth<HTMLDivElement>();
@@ -569,6 +595,7 @@ export function TaskDataGrid(props: {
         projectName={projectNameFor(item.task, projectNames)}
         selected={selectedId === item.task.id}
         tabbable={tabbableId === item.task.id}
+        colorRules={props.colorRules}
       />
     );
 
@@ -610,6 +637,18 @@ export function TaskDataGrid(props: {
             contentContainerStyle={{ paddingBottom: layout === "grid" ? 0 : 64 }}
             data={items}
             drawDistance={600}
+            ListFooterComponent={
+              props.onAdd ? (
+                <button
+                  type="button"
+                  onClick={props.onAdd}
+                  className="flex h-9 w-full cursor-pointer items-center gap-2 border-b border-border pl-10 text-left text-muted-foreground text-sm outline-none hover:bg-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-11"
+                >
+                  <PlusIcon aria-hidden className="size-3.5" />
+                  New task
+                </button>
+              ) : null
+            }
             estimatedItemSize={ROW_HEIGHT[layout]}
             extraData={renderItem}
             getItemType={(item) => (item.kind === "header" ? "header" : layout)}

@@ -1,13 +1,17 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  BookOpenIcon,
   CalendarDaysIcon,
   ChevronDownIcon,
   ColumnsIcon,
+  EyeIcon,
   InboxIcon,
   LayoutDashboardIcon,
   ListIcon,
   RouteIcon,
+  SunIcon,
   TableIcon,
+  UserIcon,
 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -35,9 +39,19 @@ const VIEW_OPTIONS: ReadonlyArray<{
 const isRowsView = (view: TasksView) => view === "needs-you" || view === "review";
 
 export const TAB_CLASS =
-  "relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-3 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11";
+  "relative my-1.5 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:my-0 pointer-coarse:min-h-11";
+/** The view the page shows is a filled pill, so the tabs read as a row of saved pages. */
+export const TAB_ON_CLASS = "bg-accent font-medium text-foreground";
+export const TAB_OFF_CLASS = "text-muted-foreground hover:bg-accent/50 hover:text-foreground";
+
+const PRESET_ICONS: Record<PresetId, typeof ListIcon> = {
+  "all-open": BookOpenIcon,
+  today: SunIcon,
+  "my-work": UserIcon,
+};
 
 function ViewTab(props: {
+  readonly icon: typeof ListIcon;
   readonly label: string;
   readonly count: number | null;
   readonly selected: boolean;
@@ -49,13 +63,9 @@ function ViewTab(props: {
       role="tab"
       aria-selected={props.selected}
       onClick={props.onClick}
-      className={cn(
-        TAB_CLASS,
-        props.selected
-          ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-primary"
-          : "text-muted-foreground hover:text-foreground",
-      )}
+      className={cn(TAB_CLASS, props.selected ? TAB_ON_CLASS : TAB_OFF_CLASS)}
     >
+      <props.icon aria-hidden className="size-3.5" />
       {props.label}
       {/* A zero says nothing the user can act on. */}
       {!props.count ? null : (
@@ -95,6 +105,7 @@ export function TaskPresetTabs(props: {
           {/* The Daily review sits where the "In review" preset was, before the user's own work. */}
           {id === "my-work" ? (
             <ViewTab
+              icon={EyeIcon}
               label="Review"
               count={props.review.count}
               selected={props.review.active}
@@ -102,6 +113,7 @@ export function TaskPresetTabs(props: {
             />
           ) : null}
           <ViewTab
+            icon={PRESET_ICONS[id]}
             label={label}
             count={props.counts?.[id] ?? null}
             selected={props.active === id && !props.needsYou.active && !props.review.active}
@@ -115,12 +127,7 @@ export function TaskPresetTabs(props: {
         aria-selected={props.needsYou.active}
         data-tour="tasks-needs-you-tab"
         onClick={props.needsYou.onOpen}
-        className={cn(
-          TAB_CLASS,
-          props.needsYou.active
-            ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-primary"
-            : "text-muted-foreground hover:text-foreground",
-        )}
+        className={cn(TAB_CLASS, props.needsYou.active ? TAB_ON_CLASS : TAB_OFF_CLASS)}
       >
         <InboxIcon aria-hidden className="size-3.5" />
         Needs you

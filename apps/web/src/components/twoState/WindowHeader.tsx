@@ -39,8 +39,13 @@ export function WindowHeader({
   onSelect,
   idBase,
   inlineActions = false,
+  icon,
+  className,
 }: {
   readonly title: string;
+  /** With an icon the title is a large page heading, as the Tasks page draws it. */
+  readonly icon?: ReactNode;
+  readonly className?: string;
   readonly count?: number;
   readonly actions?: ReactNode;
   readonly tabs?: readonly WindowTab[];
@@ -72,11 +77,27 @@ export function WindowHeader({
           // The top-right corner buttons sit over the page when no chat claims them.
           "min-[728px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+var(--shell-corner-width))]!",
           isElectron && "drag-region",
+          className,
         )}
       >
         {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- on the phone only the title row dodges the corner buttons. */}
         <div className="flex shrink-0 items-baseline gap-2 max-[727px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]">
-          <h1 className="text-base font-semibold whitespace-nowrap">{title}</h1>
+          {icon ? (
+            <span
+              aria-hidden
+              className="grid size-8 shrink-0 place-items-center self-center rounded-lg bg-state text-state-foreground [&>svg]:size-5"
+            >
+              {icon}
+            </span>
+          ) : null}
+          <h1
+            className={cn(
+              "font-semibold whitespace-nowrap",
+              icon ? "self-center text-2xl" : "text-base",
+            )}
+          >
+            {title}
+          </h1>
           {count === undefined ? null : (
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
           )}

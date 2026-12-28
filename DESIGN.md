@@ -78,6 +78,7 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 - **Checkbox:** `bg-state` fill with a `text-state-foreground` check.
 - **Progress:** track `muted-foreground/70`, fill `state`, green only at 100 percent.
 - **Tabs:** selected tab has a `border-primary` underline and `font-medium` text.
+- **Tasks view tabs:** they are saved pages, not sections. The selected one is a filled `bg-accent` pill with an icon. The Tasks page has a large title and wide outer edges, as a database page (Doop `j5SXtTZiDz`).
 - **Rail:** the current page icon is `text-primary` on `bg-primary/14`. Other icons are muted and turn white on hover.
 - **Settings window:** 72 percent of the window height and 52 percent of its width, with a minimum width of 1248 px or 90 percent of a small window (`AppRouteModal` `size="compact"`). It never goes past the window edge.
 - **Settings sidebar:** one icon and one short name per row, both in `text-sidebar-foreground` at rest. Only a gray background marks hover and the open tab (`SidebarMenuButton` `variant="nav"`). Dividers separate the groups, with no visible group titles.
