@@ -46,7 +46,7 @@ it("fills options, quick replies and Start, and shows old actions as plain lines
       ),
     );
     expect(container.querySelector("[data-output-dock]")!.children[1]!.textContent).toBe(
-      "What's nextYou · pick an option.",
+      "⏭️ What's nextYou · pick an option.",
     );
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(container.textContent).toContain("- 🤖 **Leonidas:** Run tests.");
