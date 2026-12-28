@@ -79,6 +79,8 @@ if (-not $AppVersion) {
     $AppVersion = (Get-Item -LiteralPath (Join-Path $InstallDir 'Leonidas Code.exe')).VersionInfo.ProductVersion
     $AppVersion = ($AppVersion -split '\.' | Select-Object -First 3) -join '.'
 }
+# The build shows and reports the installed release number, not the 0.1.0 of the package files.
+$env:APP_VERSION = $AppVersion
 if (-not $Sha) { $Sha = (git rev-parse origin/main).Trim() }
 $Sha = (git rev-parse $Sha).Trim()
 $changes = @(Get-LocalChanges $root)
@@ -290,7 +292,10 @@ try {
             Write-LocalJson (Join-Path $root 'ready.json') @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o'); kind = 'app' }
             Write-LocalStatus $root 'ready'
             $runningApp = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).appSha } catch { '' }
-            Get-ChildItem -LiteralPath (Join-Path $root 'apps') -Directory | Where-Object Name -NotIn $Sha, $runningApp |
+            # Electron points the Start menu shortcut at a local app, and the installer reopens that shortcut.
+            # Keep that folder: the app in it hands over to the current one.
+            $linked = try { Split-Path -Leaf (Split-Path (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Leonidas.lnk')).TargetPath) } catch { '' }
+            Get-ChildItem -LiteralPath (Join-Path $root 'apps') -Directory | Where-Object Name -NotIn $Sha, $runningApp, $linked |
                 ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
             Log "staged app $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', '))"
             return

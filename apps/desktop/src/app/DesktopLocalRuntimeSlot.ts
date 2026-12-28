@@ -251,18 +251,62 @@ const patchApp = (stateDir: string, patch: Record<string, unknown>) => {
 export const markLocalAppStarting = (stateDir: string, starting: boolean): void =>
   patchApp(stateDir, { starting });
 
-/** For the installed app at start: the local app to hand over to, or null. */
+/**
+ * The installed app's version, from package.json in its app.asar. The header is read by hand, because
+ * Electron keeps an archive it opens open for the whole process, which would block the next installer.
+ */
+function readInstalledVersion(installedExe: string): string | null {
+  const noAsar = process.noAsar;
+  process.noAsar = true;
+  let file: number | null = null;
+  try {
+    file = NodeFS.openSync(
+      NodePath.join(NodePath.dirname(installedExe), "resources", "app.asar"),
+      "r",
+    );
+    const read = (length: number, position: number) => {
+      const bytes = Buffer.alloc(length);
+      NodeFS.readSync(file!, bytes, 0, length, position);
+      return bytes;
+    };
+    const head = read(16, 0);
+    const index = JSON.parse(read(head.readUInt32LE(12), 16).toString("utf8"));
+    const entry = index.files["package.json"];
+    const body = read(entry.size, 8 + head.readUInt32LE(4) + Number(entry.offset));
+    const { version } = JSON.parse(body.toString("utf8")) as { version?: unknown };
+    return typeof version === "string" ? version : null;
+  } catch {
+    return null;
+  } finally {
+    if (file !== null) NodeFS.closeSync(file);
+    process.noAsar = noAsar;
+  }
+}
+
+/**
+ * At start: the program to hand over to, or null to run this one. The installed app hands over to the
+ * usable local app. A local app that is no longer the one to run hands back: the installer and the
+ * notifications open whichever local app Electron last wrote into the Start menu shortcut.
+ */
 export function takeLocalAppHandover(
   stateDir: string,
   appVersion: string,
   execPath = process.execPath,
 ): string | null {
-  if (readRunningShellSha(stateDir, execPath) !== null) return null;
-  const app = readLocalApp(stateDir, appVersion);
-  if (!app?.usable) return null;
+  const runningSha = readRunningShellSha(stateDir, execPath);
+  const installedExe = readLocalApp(stateDir, appVersion)?.installedExe ?? null;
+  // A local app compares with the installed version, which an update may have moved past its own.
+  const version =
+    runningSha !== null && installedExe !== null
+      ? (readInstalledVersion(installedExe) ?? appVersion)
+      : appVersion;
+  const app = readLocalApp(stateDir, version);
+  const fallback = runningSha !== null ? installedExe : null;
+  if (!app?.usable) return fallback;
+  if (app.sha === runningSha) return null;
   if (parseJson(readText(appFile(stateDir)))?.starting === true) {
     patchApp(stateDir, { healthy: false, starting: false });
-    return null;
+    return fallback;
   }
   return app.exe;
 }
