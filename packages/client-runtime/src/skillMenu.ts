@@ -1,4 +1,5 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
+import { SKILL_JOBS } from "@t3tools/shared/skillMarkdown";
 
 /** The four ways the skills menu can list skills. The default is `job`. */
 export type SkillMenuView = "job" | "flow" | "used" | "az";
@@ -27,15 +28,7 @@ export function nextSkillMenuView(view: SkillMenuView): SkillMenuView {
 const SKILL_MENU_LEAD_LIMIT = 6;
 
 /** `metadata.job` ids in menu order, with their group names. Build leads: it is the main flow. */
-export const SKILL_JOB_GROUPS: ReadonlyArray<readonly [id: string, label: string]> = [
-  ["build", "Build"],
-  ["write", "Write"],
-  ["plan", "Plan"],
-  ["ask", "Ask and learn"],
-  ["life", "Life"],
-  ["business", "Business"],
-  ["leonidas", "Leonidas"],
-];
+export const SKILL_JOB_GROUPS = SKILL_JOBS;
 
 /** `metadata.flow` ids in main-flow order. `all` is the autopilot that runs every step. */
 export const SKILL_FLOW_STEPS: ReadonlyArray<readonly [id: string, label: string]> = [

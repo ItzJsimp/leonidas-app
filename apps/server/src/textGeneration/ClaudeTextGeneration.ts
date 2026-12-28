@@ -194,6 +194,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         operation === "generatePromptSuggestion" ||
         operation === "pickSkills" ||
         operation === "draftAgent" ||
+        operation === "draftSkill" ||
         operation === "generateVoiceLogDraft"
           ? yield* fileSystem
               .makeTempDirectoryScoped({ prefix: "t3code-claude-title-" })

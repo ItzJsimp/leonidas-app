@@ -40,6 +40,7 @@ type TextGenerationOp =
   | "generatePromptSuggestion"
   | "pickSkills"
   | "draftAgent"
+  | "draftSkill"
   | "generateVoiceLogDraft"
   | "generateReviewGuide";
 
@@ -127,6 +128,19 @@ export const make = Effect.gen(function* () {
                 new TextGenerationError({
                   operation: "draftAgent",
                   detail: "This provider cannot draft an agent.",
+                }),
+              ),
+        ),
+      ),
+    draftSkill: (input) =>
+      resolveInstance(registry, "draftSkill", input.modelSelection.instanceId).pipe(
+        Effect.flatMap((generation) =>
+          generation.draftSkill
+            ? generation.draftSkill(input)
+            : Effect.fail(
+                new TextGenerationError({
+                  operation: "draftSkill",
+                  detail: "This provider cannot draft a skill.",
                 }),
               ),
         ),

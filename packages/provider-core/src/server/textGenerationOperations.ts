@@ -11,6 +11,7 @@ import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/s
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import { buildAgentDraftPrompt, sanitizeAgentDraft } from "./agentDraft.ts";
+import { buildSkillDraftPrompt, sanitizeSkillDraft } from "./skillDraft.ts";
 import { buildSkillPickPrompt, sanitizeSkillPicks } from "./skillPick.ts";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import { buildVoiceLogPrompt } from "./voiceLogPrompt.ts";
@@ -246,6 +247,15 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
         ...buildAgentDraftPrompt(input),
       });
       return sanitizeAgentDraft(generated, input);
+    }),
+    draftSkill: Effect.fn(`${name}.draftSkill`)(function* (input) {
+      const generated = yield* run({
+        operation: "draftSkill",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        ...buildSkillDraftPrompt(input),
+      });
+      return sanitizeSkillDraft(generated);
     }),
     assessThread: (input) =>
       run({

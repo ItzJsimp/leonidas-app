@@ -9,10 +9,12 @@ import type {
 import type * as Effect from "effect/Effect";
 
 import type { AgentDraftInput, AgentDraftResult } from "./agentDraft.ts";
+import type { SkillDraftInput, SkillDraftResult } from "./skillDraft.ts";
 import type { SkillPickInput, SkillPickResult } from "./skillPick.ts";
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 
 export type { AgentDraftInput, AgentDraftParts, AgentDraftResult } from "./agentDraft.ts";
+export type { SkillDraftInput, SkillDraftParts, SkillDraftResult } from "./skillDraft.ts";
 export type { SkillPickCandidate, SkillPickInput, SkillPickResult } from "./skillPick.ts";
 
 export interface CommitMessageGenerationInput {
@@ -168,6 +170,11 @@ export interface ProviderTextGeneration {
   readonly draftAgent?: (
     input: AgentDraftInput,
   ) => Effect.Effect<AgentDraftResult, TextGenerationError>;
+
+  /** Write a skill's name, purpose, trigger, job and steps from one sentence. */
+  readonly draftSkill?: (
+    input: SkillDraftInput,
+  ) => Effect.Effect<SkillDraftResult, TextGenerationError>;
 
   /** Judge whether a chat is finished, or write the prompt that continues it. */
   readonly assessThread?: (

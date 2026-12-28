@@ -1,8 +1,9 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { SparklesIcon, StarIcon } from "lucide-react";
+import { PlusIcon, SparklesIcon, StarIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useSkillMenuPrefs } from "~/components/chat/useSkillMenuPrefs";
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Sheet, SheetPopup } from "~/components/ui/sheet";
 import { toastManager } from "~/components/ui/toast";
@@ -15,6 +16,7 @@ import { Starts } from "~/teach/Starts";
 
 import { WindowEmpty, WindowLoading, type WindowTab } from "../../twoState/RailWindow";
 import { LibraryHeader } from "./LibraryHeader";
+import { NewSkillDialog } from "./NewSkillDialog";
 import { JobIcon } from "./JobIcon";
 import { SkillPage } from "./SkillPage";
 import {
@@ -173,6 +175,7 @@ export function SkillsLibrary(props: {
   const [query, setQuery] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [open, setOpen] = useState<{ name: string; page: boolean } | null>(null);
+  const [creating, setCreating] = useState(false);
   const homeRef = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(0);
 
@@ -311,14 +314,22 @@ export function SkillsLibrary(props: {
           onSelect={props.onSelectTab}
           counts={counts}
           search={
-            <Input
-              type="search"
-              value={query}
-              className="sm:w-72"
-              placeholder="Search skills"
-              aria-label="Search skills"
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <div className="flex items-center gap-2 max-sm:w-full">
+              <Input
+                type="search"
+                value={query}
+                className="sm:w-72"
+                placeholder="Search skills"
+                aria-label="Search skills"
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {environmentId ? (
+                <Button className="shrink-0 max-sm:h-11" onClick={() => setCreating(true)}>
+                  <PlusIcon aria-hidden />
+                  New skill
+                </Button>
+              ) : null}
+            </div>
           }
         />
 
@@ -433,6 +444,14 @@ export function SkillsLibrary(props: {
           ) : null}
         </SheetPopup>
       </Sheet>
+      {environmentId ? (
+        <NewSkillDialog
+          open={creating}
+          environmentId={environmentId}
+          projectRoot={active?.root ?? null}
+          onOpenChange={setCreating}
+        />
+      ) : null}
     </>
   );
 }
