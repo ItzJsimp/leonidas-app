@@ -32,7 +32,8 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 - **P1** Only two font weights in use (add 500 and 600 for quiet hierarchy), or hierarchy made with size alone instead of weight and color.
 - **P1** Numbers in proportional figures where they are compared or update live (use tabular figures or a mono face).
 - **P1** Body lines wider than about 75 characters.
-- **P2** Label-style all-caps overused (max one small uppercase label per 3 sections).
+- **P1** A sign of a generated interface that the project's `DESIGN.md` does not approve: gradient text, hue gradients, colored glows, emoji as icons, uppercase labels with wide tracking, or loops on things that are not live. The full list is in the `unslop` skill.
+- **P2** Readable text under 11 px. Smaller sizes are for a count inside a badge.
 
 ## 4. States (the part AI always forgets)
 

@@ -49,14 +49,14 @@ describe("lint-library", () => {
     expect(lintLibrary(dir)).toEqual(["skill demo: license missing in SKILL.md frontmatter"]);
   });
 
-  it("fails a license that is not MIT or Apache-2.0", () => {
+  it("fails a license that is not on the list", () => {
     setup(
       [item({ license: "GPL-3.0" })],
       "---\nname: demo\nmetadata:\n  job: build\nlicense: GPL-3.0\n---\nBody\n",
     );
     expect(lintLibrary(dir)).toEqual([
-      'skill demo: manifest license "GPL-3.0" is not MIT or Apache-2.0',
-      'skill demo: SKILL.md license "GPL-3.0" is not MIT or Apache-2.0',
+      'skill demo: manifest license "GPL-3.0" is not one of MIT, Apache-2.0, CC-BY-4.0',
+      'skill demo: SKILL.md license "GPL-3.0" is not one of MIT, Apache-2.0, CC-BY-4.0',
     ]);
   });
 

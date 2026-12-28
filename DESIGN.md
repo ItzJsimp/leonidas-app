@@ -30,6 +30,9 @@ Apply these to new screens and to every part you change. An approved exception i
 - Put secondary help in a tooltip. Keep text the user needs on the page, because phones have no hover.
 - Use sentence case. No eyebrow labels or "01" numbering.
 - Separate facts with layout, not with `·` or `|`.
+- A search hint names what it searches: "Search models", with no trailing dots. Dots mean work in progress: "Loading…".
+- State a result plainly: "Copied". End titles, labels, buttons and hints without a period or an exclamation mark.
+- A change names its reference: "12% more than last month".
 
 ### Less UI
 
@@ -37,7 +40,17 @@ Apply these to new screens and to every part you change. An approved exception i
 - Separate with space first, then one hairline. Never nest borders or use a colored left border.
 - Use a badge only for an exception the user must notice.
 - No decorative glows, gradients, pulsing dots or icons. Never use the `Sparkles` icon. Pick one that matches the meaning.
+- A stat card is a label, a figure and its change. A mini chart needs its own reason.
+- In a chart, one series leads in color and the rest stay gray. Use more hues only when the user must tell the series apart.
+- Icons in one list share one size, one stroke and one column, in the color of their text.
 - Hide a section that does not apply.
+
+### Slop check
+
+Run the `unslop` skill in Polish mode on each new or redesigned screen, before `design-audit`. The lint rule `t3code/no-slop-classes` blocks the signs that a class name shows.
+
+- **Swap test:** put another product's name on the screen. If nothing looks wrong, use this product's own nouns, data and pictures.
+- **Approved, so keep them:** the new chat greeting, the helmet and red dots, the Snowfall theme, the shine on a running tool, pulses on live work, and the red fill of the current rail page.
 
 ### Layout and behavior
 
@@ -87,7 +100,8 @@ Rules:
 | `font-sans`              | Inter Variable (bundled)   | All UI text                     |
 | `font-mono`              | System monospace           | Code, IDs, numbers that line up |
 | `font-display`           | IBM Plex Sans Condensed    | Large page titles only          |
-| `text-5xs` to `text-2xs` | 7 to 11 px                 | Badges, counters, metadata      |
+| `text-5xs` to `text-3xs` | 7 to 10 px                 | Counts in a badge, chart ticks  |
+| `text-2xs`               | 11 px                      | Section labels, metadata        |
 | `text-xs`, `text-sm`     | 12, 14 px                  | Dense rows and body             |
 | Tab labels               | 13 px (`WindowHeader.tsx`) | Window tabs                     |
 
@@ -95,16 +109,20 @@ The CSS stack names Geist and Geist Mono first, but the app does not ship them. 
 
 Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that update or compare use `tabular-nums`.
 
+- **Smallest readable text:** 11 px (`text-2xs`). `text-3xs` and below are for a count inside a badge or a tick on a chart. Move an old 10 px label up when you change its part.
+- **Emphasis:** weight up to 600 or a gray step. Keep normal case, normal tracking and upright letters. `tracking-tight` is for titles of 20 px or more.
+
 ### Space and radius
 
 - **Space:** 4 px grid (Tailwind spacing). Tight inside a group, wider between groups.
 - **Shared insets:** `--sidebar-content-inset`, `--command-content-inset`, `--floating-content-inset`, `--workspace-gutter`.
-- **Radius:** `--radius` (8 px) with `rounded-sm` to `rounded-3xl` derived from it. `--control-radius` for controls. Inner corners are tighter than outer corners.
+- **Radius:** `--radius` (8 px) with `rounded-sm` to `rounded-3xl` derived from it. `--control-radius` for controls. Inner radius = outer radius minus the padding between them, 4 px at least.
 
 ### Motion
 
 - Micro feedback 150 ms, entrances 240 ms, `--ease-drawer` for things that slide in.
-- Animate `opacity` and `transform` only. Loading uses the stepped `animate-skeleton`.
+- Hover changes color, never size. Name what moves: `transition-colors`, not `transition-all`.
+- Movement uses `opacity` and `transform` only. Loading uses the stepped `animate-skeleton`.
 - Stillness comes from the Calm switch. The desktop "Always animate" setting is on by default, so the OS "Animation effects" switch does not stop motion there. A browser still follows `prefers-reduced-motion`. No motion on actions done many times a day.
 
 ## Component rules
@@ -134,7 +152,7 @@ A tab ships only when every line is true. Check each one in the PR.
 - [ ] The detail pane never sits empty. It shows a summary or the newest item.
 - [ ] The empty state teaches and offers one action.
 - [ ] Screenshots pass at 1920x1080 and 1366x768, plus 390 wide when the tab works on phones.
-- [ ] Every value comes from tokens. `design-audit` passes.
+- [ ] Every value comes from tokens. `unslop` finds nothing outside the approved list, then `design-audit` passes.
 
 ## Browse component
 
