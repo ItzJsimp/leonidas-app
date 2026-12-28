@@ -67,6 +67,10 @@ import {
   NodeId,
   PlanId,
   TurnItemId,
+  isRunEnded,
+  isRunOpen,
+  isRunReplying,
+  isRunStarted,
 } from "@t3tools/contracts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -580,26 +584,6 @@ function withoutPreparationResult(
 ) {
   const { output: _output, exitCode: _exitCode, outputIndicatesFailure: _failure, ...rest } = item;
   return rest;
-}
-
-function isBlockingRun(run: OrchestrationV2Run): boolean {
-  return (
-    run.status === "preparing" ||
-    run.status === "starting" ||
-    run.status === "running" ||
-    run.status === "waiting"
-  );
-}
-
-/**
- * A parent thread is "live" for wake purposes while a run is still producing
- * agent output. A run parked at "waiting" is post-terminal drain, so its agent
- * turn is over and a wake is still needed.
- */
-function hasLiveRun(projection: Pick<OrchestrationV2ThreadProjection, "runs">): boolean {
-  return projection.runs.some(
-    (run) => run.status === "preparing" || run.status === "starting" || run.status === "running",
-  );
 }
 
 function withPullRequestWatch(
@@ -1472,7 +1456,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
-        projection.runs.some(isBlockingRun) ||
+        projection.runs.some((run) => isRunStarted(run.status)) ||
         projection.runs.some((run) => run.status === "queued" && run.queueHeld === true)
       ) {
         return;
@@ -2943,9 +2927,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const automaticQueuedRuns = projection.runs.filter(
         (run) => run.status === "queued" && automaticMessageIds.has(run.userMessageId),
       );
-      const runningRunExists = projection.runs.some((run) =>
-        ["preparing", "starting", "running", "waiting"].includes(run.status),
-      );
+      const runningRunExists = projection.runs.some((run) => isRunStarted(run.status));
       const queuedMessageExists = projection.runs.some(
         (run) => run.status === "queued" && !automaticQueuedRuns.includes(run),
       );
@@ -3183,9 +3165,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ]);
         if (
           thread.archivedAt !== null ||
-          projection.runs.some((run) =>
-            ["preparing", "starting", "running", "waiting", "queued"].includes(run.status),
-          ) ||
+          projection.runs.some((run) => isRunOpen(run.status)) ||
           projection.runtimeRequests.some((request) => request.status === "pending")
         ) {
           return yield* new OrchestratorDispatchError({
@@ -3842,11 +3822,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (command.type === "thread.goal.advance" && command.result !== undefined))
     ) {
       const projection = yield* getProjectionWithPendingEvents(command.threadId, events);
-      if (
-        !projection.runs.some((run) =>
-          ["preparing", "starting", "running", "waiting", "queued"].includes(run.status),
-        )
-      ) {
+      if (!projection.runs.some((run) => isRunOpen(run.status))) {
         yield* dispatchMessage(
           {
             type: "message.dispatch",
@@ -5739,7 +5715,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const activeProviderThread = projection.providerThreads.find(
       (candidate) => candidate.id === projection.thread.activeProviderThreadId,
     );
-    const activeRun = projection.runs.find(isBlockingRun);
+    const activeRun = projection.runs.find((run) => isRunStarted(run.status));
     // A message queued during worktree setup can arrive after that setup failed
     // without a worktree. It waits, held, like the messages queued before the
     // failure, instead of starting in the project checkout.
@@ -7517,7 +7493,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const parentRun = parentProjection.runs.find(
         (candidate) => candidate.id === command.parentRunId,
       );
-      if (parentRun === undefined || !isBlockingRun(parentRun)) {
+      if (parentRun === undefined || !isRunStarted(parentRun.status)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -7859,8 +7835,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     if (original === undefined || original.result === null) return;
     const owner =
-      parent.runs.filter(isBlockingRun).toSorted((a, b) => b.ordinal - a.ordinal)[0] ??
-      latestExecutedRun(parent.runs);
+      parent.runs
+        .filter((run) => isRunStarted(run.status))
+        .toSorted((a, b) => b.ordinal - a.ordinal)[0] ?? latestExecutedRun(parent.runs);
     if (owner === null || owner.rootNodeId === null) return;
     const now = message.createdAt;
     const adapter = yield* providerAdapters.get(run.providerInstanceId);
@@ -8018,7 +7995,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.completionWake === "always" &&
       isTerminalDelegatedTaskStatus(task.status) &&
       parentRun !== undefined &&
-      hasLiveRun({ runs: [parentRun] })
+      isRunReplying(parentRun.status)
         ? yield* planDelegatedCompletionDelivery({
             parentProjection,
             parentRun,
@@ -9582,7 +9559,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Run ${command.runId} has no failed workspace preparation to retry.`,
       });
     }
-    if (projection.runs.some((run) => run.id !== state.run.id && isBlockingRun(run))) {
+    if (projection.runs.some((run) => run.id !== state.run.id && isRunStarted(run.status))) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
@@ -10332,7 +10309,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const stoppedRun = projection.runs.find((run) => run.id === stoppedRunId);
       if (
         stoppedRun === undefined ||
-        (["preparing", "starting", "running"].includes(stoppedRun.status) &&
+        (isRunReplying(stoppedRun.status) &&
           stoppedRun.activeAttemptId !== stopped.providerTurn?.runAttemptId)
       )
         return;
@@ -10354,13 +10331,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       // A new turn may have started since Stop; its work is not this Stop's.
-      if (
-        projection.runs.some(
-          (run) =>
-            run.id !== stoppedRun.id &&
-            (run.status === "preparing" || run.status === "starting" || run.status === "running"),
-        )
-      ) {
+      if (projection.runs.some((run) => run.id !== stoppedRun.id && isRunReplying(run.status))) {
         return;
       }
       yield* settleBackgroundWork({
@@ -10626,10 +10597,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
 
-    if (
-      providerTurn === undefined &&
-      (run.status === "preparing" || run.status === "starting" || run.status === "running")
-    ) {
+    if (providerTurn === undefined && isRunReplying(run.status)) {
       const attempt = projection.attempts.find((candidate) => candidate.id === run.activeAttemptId);
       if (attempt === undefined) {
         return yield* new OrchestratorDispatchError({
@@ -10897,7 +10865,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           continue;
         const idle =
           idleChildren.get(task.childThreadId) ??
-          (!child.runs.some((run) => run.status === "queued" || isBlockingRun(run)) &&
+          (!child.runs.some((run) => run.status === "queued" || isRunStarted(run.status)) &&
             !child.providerThreads.some(
               (thread) =>
                 thread.status === "active" || (thread.pendingBackgroundTasks?.length ?? 0) > 0,
@@ -10953,10 +10921,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const latestRun = projection.runs.findLast((run) => run.status !== "queued");
     const target =
-      projection.runs.findLast(
-        (run) =>
-          run.status === "preparing" || run.status === "starting" || run.status === "running",
-      ) ??
+      projection.runs.findLast((run) => isRunReplying(run.status)) ??
       (derivePendingBackgroundWork({
         latestRun,
         providerThreads: projection.providerThreads,
@@ -11004,7 +10969,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const executed = latestExecutedRun(projection.runs);
     const reached = new Map<RunId, OrchestrationV2Run>();
     if (target !== undefined) reached.set(target.id, target);
-    if (executed !== null && !hasLiveRun({ runs: [executed] })) reached.set(executed.id, executed);
+    if (executed !== null && !isRunReplying(executed.status)) reached.set(executed.id, executed);
     for (const run of reached.values()) {
       yield* markStoppedRun({ command, events, thread: projection.thread, run, now });
     }
@@ -11346,7 +11311,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // continues it as a new run), nothing else delivers the result.
     if (
       (input.task.completionWake ?? "settled_only") === "settled_only" &&
-      hasLiveRun({ runs: [input.parentRun] })
+      isRunReplying(input.parentRun.status)
     ) {
       return {
         task: input.updatedTask,
@@ -11402,7 +11367,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           offer: false,
         };
       }
-      if (deliveryRun !== undefined && isBlockingRun(deliveryRun)) {
+      if (deliveryRun !== undefined && isRunStarted(deliveryRun.status)) {
         return {
           task: {
             ...input.updatedTask,
@@ -12191,7 +12156,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       return;
     }
-    const parentIsLive = hasLiveRun({ runs: [parentRun] });
+    const parentIsLive = isRunReplying(parentRun.status);
     const pendingTaskIds =
       projection.thread.archivedAt === null && projection.thread.deletedAt === null
         ? projection.subagents
@@ -12957,11 +12922,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ((stored.event.payload.delegatedTaskId !== undefined &&
             (stored.event.payload.status === "queued" ||
               stored.event.payload.status === "starting")) ||
-            stored.event.payload.status === "completed" ||
-            stored.event.payload.status === "interrupted" ||
-            stored.event.payload.status === "failed" ||
-            stored.event.payload.status === "cancelled" ||
-            stored.event.payload.status === "rolled_back"),
+            isRunEnded(stored.event.payload.status)),
       ),
       Stream.runForEach(handleRunUpdate),
       Effect.forkDetach,

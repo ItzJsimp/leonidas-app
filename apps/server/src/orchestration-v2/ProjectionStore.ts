@@ -70,6 +70,12 @@ import {
   TurnItemId,
   NodeId,
   ProviderInstanceId,
+  isRunEnded,
+  isRunOpen,
+  isRunReplying,
+  isRunStarted,
+  type OrchestrationV2RunStatus,
+  type StartedRunStatus,
 } from "@t3tools/contracts";
 import {
   createOrchestrationV2TurnItemVisibility,
@@ -351,20 +357,13 @@ const settledNodeStatuses: ReadonlySet<ProjectionNode["status"]> = new Set([
   "cancelled",
   "rolled_back",
 ]);
-const activeRunStatuses: ReadonlySet<ProjectionRun["status"]> = new Set([
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-]);
 
 // In-memory twin of the omitSettledLeafNodes SQL clause in readCanonicalProjection.
 const isSettledLeafNode = (node: ProjectionNode, runs: ReadonlyArray<ProjectionRun>) =>
   settledLeafNodeKinds.has(node.kind) &&
   settledNodeStatuses.has(node.status) &&
   node.runId !== null &&
-  !runs.some((run) => run.id === node.runId && activeRunStatuses.has(run.status));
+  !runs.some((run) => run.id === node.runId && isRunOpen(run.status));
 export type ProjectionRecordField = Exclude<
   keyof OrchestrationV2ThreadProjection,
   "thread" | "updatedAt" | "visibleTurnItems"
@@ -623,9 +622,7 @@ function needsRecovery(
       return (
         projection.thread.archivedAt === null &&
         projection.runs.some((run) => run.status === "queued") &&
-        !projection.runs.some((run) =>
-          ["preparing", "starting", "running", "waiting"].includes(run.status),
-        )
+        !projection.runs.some((run) => isRunStarted(run.status))
       );
     case "delegated-completions":
       return projection.runs.some((run) => run.delegatedCompletion?.delivery != null);
@@ -641,16 +638,10 @@ function needsRecovery(
             task.result === null &&
             task.childThreadId === projection.thread.id &&
             projection.runs.some(
-              (run) =>
-                run.delegatedTaskId === task.id &&
-                ["completed", "interrupted", "failed", "cancelled", "rolled_back"].includes(
-                  run.status,
-                ),
+              (run) => run.delegatedTaskId === task.id && isRunEnded(run.status),
             ),
         ) ||
-          (["completed", "interrupted", "failed", "cancelled", "rolled_back"].includes(
-            latestUnheldRun(projection.runs)?.status ?? "idle",
-          ) &&
+          (isRunEnded(latestUnheldRun(projection.runs)?.status) &&
             ![...projection.contextTransfers, ...(parent?.contextTransfers ?? [])].some(
               (transfer) =>
                 transfer.type === "subagent_result" &&
@@ -662,9 +653,7 @@ function needsRecovery(
     case "runtime":
       return (
         projection.runs.some(
-          (run) =>
-            ["preparing", "starting", "running", "waiting"].includes(run.status) ||
-            (run.status === "queued" && run.queueHeld !== true),
+          (run) => isRunStarted(run.status) || (run.status === "queued" && run.queueHeld !== true),
         ) ||
         projection.runtimeRequests.some((request) => request.status === "pending") ||
         projection.subagents.some(
@@ -1121,7 +1110,7 @@ type ShellThreadRow = {
   readonly latest_run_completed_at: string | null;
   readonly active_run_id: string | null;
   readonly active_run_status: string | null;
-  readonly activity_run_status: string | null;
+  readonly activity_run_status: OrchestrationV2RunStatus | null;
   readonly activity_run_started_at: string | null;
   readonly activity_summary_json: string | null;
   readonly last_error: string | null;
@@ -1608,7 +1597,7 @@ export function threadShellFromProjection(
     ) ?? latestUnheldRun(projection.runs);
   const activeRun =
     projection.runs
-      .filter(isInterruptibleRunForShell)
+      .filter((run) => isRunReplying(run.status))
       .toSorted((left, right) => right.ordinal - left.ordinal)[0] ?? null;
   const activityRun =
     projection.runs
@@ -1872,18 +1861,12 @@ function activeProviderContextUsageForShell(
   };
 }
 
-function isInterruptibleRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
-  return run.status === "preparing" || run.status === "starting" || run.status === "running";
-}
-
-type ShellActivityRunStatus = "preparing" | "running" | "starting" | "waiting";
-
 function isActivityRunForShell(
   run: OrchestrationV2ThreadProjection["runs"][number],
 ): run is OrchestrationV2ThreadProjection["runs"][number] & {
-  readonly status: ShellActivityRunStatus;
+  readonly status: StartedRunStatus;
 } {
-  return isInterruptibleRunForShell(run) || run.status === "waiting";
+  return isRunStarted(run.status);
 }
 
 type ShellThreadState = {
@@ -1895,7 +1878,7 @@ type ShellThreadState = {
   readonly latestRunCompletedAt: DateTime.Utc | null;
   readonly activeRunId: RunId | null;
   readonly blockedOnThreadWait: boolean;
-  readonly activityRunStatus: ShellActivityRunStatus | null;
+  readonly activityRunStatus: StartedRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
   readonly activitySummary: OrchestrationV2ThreadShell["activitySummary"];
   readonly lastError: string | null;
@@ -6587,13 +6570,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
               ? null
               : DateTime.makeUnsafe(row.activity_run_started_at),
           activitySummary,
-          activityRunStatus:
-            row.activity_run_status === "preparing" ||
-            row.activity_run_status === "starting" ||
-            row.activity_run_status === "running" ||
-            row.activity_run_status === "waiting"
-              ? row.activity_run_status
-              : null,
+          activityRunStatus: isRunStarted(row.activity_run_status) ? row.activity_run_status : null,
           ...threadErrorSummary(
             terminalFailureItem?.type === "error" ? terminalFailureItem.failure : null,
             row.last_error,
@@ -7544,11 +7521,7 @@ export const layerMemory: Layer.Layer<ProjectionStoreV2> = Layer.effect(
           projection.runs.some((run) => run.status === "queued") &&
           !projection.runs.some(
             (run) =>
-              run.status === "preparing" ||
-              run.status === "starting" ||
-              run.status === "running" ||
-              run.status === "waiting" ||
-              (run.status === "queued" && run.queueHeld === true),
+              isRunStarted(run.status) || (run.status === "queued" && run.queueHeld === true),
           )
         );
       }),

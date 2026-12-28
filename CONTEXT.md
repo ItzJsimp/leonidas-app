@@ -28,6 +28,10 @@ One stretch of a chat between handoffs. A chat can hold several sessions.
 **Turn**:
 One message from the user and all the work the agent does to answer it.
 
+**Run status**:
+Where one run of a turn stands. Code asks 4 questions about it, all in `packages/contracts/src/runStatus.ts`. Open: not ended, a queued message counts. Started: open and out of the queue, so the next message waits. Replying: the provider works on the reply now. Ended: over, for any reason. A `waiting` run is started but not replying: its reply is over and follow-up work drains.
+_Avoid_: active, live, terminal
+
 **What's next**:
 The section after TL;DR in a reply's card: the one next event in the chat and who does it, or that nothing is left.
 _Avoid_: Next line, next steps, next actions

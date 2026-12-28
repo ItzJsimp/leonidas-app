@@ -1,3 +1,4 @@
+import { OrchestrationV2RunStatus, isRunOpen, isRunReplying } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -99,9 +100,9 @@ export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (options: 
 }) {
   const events = yield* OrchestrationEventStore.OrchestrationEventStore;
   const sql = yield* SqlClient.SqlClient;
-  const statuses = options.toolInUse
-    ? ["queued", "preparing", "starting", "running", "waiting"]
-    : ["preparing", "starting", "running"];
+  const statuses = OrchestrationV2RunStatus.literals.filter(
+    options.toolInUse ? isRunOpen : isRunReplying,
+  );
   // SQLite needs the index's own WHERE term to pick the partial index.
   const hasActiveRun = sql<{ readonly active: number }>`
     SELECT EXISTS (

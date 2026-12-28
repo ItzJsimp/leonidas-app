@@ -1,3 +1,4 @@
+import { isRunEnded, isRunOpen, isRunReplying } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestsOf } from "@t3tools/shared/threadPullRequests";
 import type {
@@ -65,26 +66,12 @@ export interface ThreadRuntimeSummary {
 }
 
 export function threadRuntimeIsActive(runtime: ThreadRuntimeSummary | null | undefined): boolean {
-  return runtime !== null && runtime !== undefined && threadRunStatusIsActive(runtime.status);
+  return runtime !== null && runtime !== undefined && isRunOpen(runtime.status);
 }
 
 export function threadRuntimeCanArchive(runtime: ThreadRuntimeSummary | null | undefined): boolean {
   if (runtime?.status === "queued") return runtime.activeRunId === null;
-  return (
-    runtime?.status !== "preparing" &&
-    runtime?.status !== "starting" &&
-    runtime?.status !== "running"
-  );
-}
-
-function threadRunStatusIsActive(status: ThreadRuntimeSummary["status"]): boolean {
-  return (
-    status === "preparing" ||
-    status === "queued" ||
-    status === "starting" ||
-    status === "running" ||
-    status === "waiting"
-  );
+  return !isRunReplying(runtime?.status);
 }
 
 export interface EnvironmentThreadShell {
@@ -168,16 +155,6 @@ function nullableIso(value: DateTime.Utc | null): string | null {
   return value === null ? null : iso(value);
 }
 
-function terminalRunStatus(status: OrchestrationV2RunStatus): boolean {
-  return (
-    status === "completed" ||
-    status === "interrupted" ||
-    status === "failed" ||
-    status === "cancelled" ||
-    status === "rolled_back"
-  );
-}
-
 // Only work that wakes the agent holds it: commands it left running, such as a
 // dev server, present the run's own status (#14872). The server suppresses the
 // roster while an interruptible activity run exists, so a remaining roster is
@@ -231,7 +208,7 @@ export function presentThreadShell(
           startedAt: nullableIso(thread.latestRunStartedAt ?? null),
           completedAt:
             thread.latestRunCompletedAt === undefined
-              ? thread.status === "idle" || terminalRunStatus(thread.status)
+              ? thread.status === "idle" || isRunEnded(thread.status)
                 ? updatedAt
                 : null
               : nullableIso(thread.latestRunCompletedAt),
@@ -239,10 +216,7 @@ export function presentThreadShell(
         } satisfies ThreadRunSummary);
   const runtime = shellRuntime(thread);
   // Waiting runs have ended their provider turn and are only draining effects.
-  const runtimeIsWorking =
-    runtime?.status === "preparing" ||
-    runtime?.status === "starting" ||
-    runtime?.status === "running";
+  const runtimeIsWorking = isRunReplying(runtime?.status);
   return {
     environmentId,
     id: thread.id,

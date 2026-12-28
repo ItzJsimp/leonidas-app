@@ -1,3 +1,4 @@
+import { isRunOpen } from "@t3tools/contracts";
 import { cacheStatus } from "@t3tools/client-runtime/cache-awareness";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
@@ -962,10 +963,7 @@ export function resolveSidebarThreadStatus(thread: SidebarThreadStatusInput): Si
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
     return "waiting";
   }
-  if (
-    thread.runtime !== null &&
-    ["preparing", "queued", "starting", "running", "waiting"].includes(thread.runtime.status)
-  ) {
+  if (thread.runtime !== null && isRunOpen(thread.runtime.status)) {
     return "working";
   }
   if (thread.runtime?.status === "idle") {

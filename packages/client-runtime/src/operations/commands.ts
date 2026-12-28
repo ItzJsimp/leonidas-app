@@ -26,6 +26,7 @@ import {
   type ThreadId,
   type ThreadEnvMode,
   type UploadChatAttachment,
+  isRunStarted,
 } from "@t3tools/contracts";
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -782,13 +783,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
 
   const serverResolvesCommandContext = yield* supportsServerResolvedCommandContext();
   const projection = serverResolvesCommandContext ? null : yield* getProjection(input.threadId);
-  const activeRun = projection?.runs.findLast(
-    (run) =>
-      run.status === "preparing" ||
-      run.status === "starting" ||
-      run.status === "running" ||
-      run.status === "waiting",
-  );
+  const activeRun = projection?.runs.findLast((run) => isRunStarted(run.status));
   const activeProviderThread =
     activeRun === undefined
       ? undefined
@@ -872,13 +867,7 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
   }
   if (runId === undefined) {
     const projection = yield* getProjection(input.threadId);
-    runId = projection.runs.findLast(
-      (run) =>
-        run.status === "preparing" ||
-        run.status === "starting" ||
-        run.status === "running" ||
-        run.status === "waiting",
-    )?.id;
+    runId = projection.runs.findLast((run) => isRunStarted(run.status))?.id;
     if (runId === undefined) {
       const latestRun = projection.runs.at(-1);
       if (

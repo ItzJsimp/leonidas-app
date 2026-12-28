@@ -1,3 +1,4 @@
+import { isRunOpen } from "@t3tools/contracts";
 import type {
   OrchestrationV2Command,
   OrchestrationV2DomainEvent,
@@ -213,9 +214,7 @@ const findPendingRuntimeRequest = (projection: OrchestrationV2ThreadProjection) 
   projection.runtimeRequests.find((request) => request.status === "pending");
 
 const hasActiveRun = (projection: OrchestrationV2ThreadProjection) =>
-  projection.runs.some((run) =>
-    ["preparing", "queued", "starting", "running", "waiting"].includes(run.status),
-  );
+  projection.runs.some((run) => isRunOpen(run.status));
 
 const SCENARIO_WAIT_ATTEMPTS = 10_000;
 // Iterations count event-loop turns, not time: while async work (git
@@ -337,9 +336,7 @@ export function runOrchestratorV2Scenario(
           }
           if (scenarioWaitExhausted(attemptsRemaining, deadlineAt)) {
             const activeRuns = projection.runs
-              .filter((run) =>
-                ["preparing", "queued", "starting", "running", "waiting"].includes(run.status),
-              )
+              .filter((run) => isRunOpen(run.status))
               .map((run) => `${run.id}:${run.status}`)
               .join(",");
             const pendingRequests = projection.runtimeRequests

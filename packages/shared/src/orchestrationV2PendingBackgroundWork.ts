@@ -6,7 +6,7 @@ import type {
   ThreadId,
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
-import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
+import { isOrchestrationV2WorkActive, isRunReplying } from "@t3tools/contracts";
 import type * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 
@@ -28,14 +28,6 @@ const EXECUTION_TURN_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
   "compaction",
 ]);
 
-const TERMINAL_RUN_STATUSES = new Set<OrchestrationV2Run["status"]>([
-  "cancelled",
-  "completed",
-  "failed",
-  "interrupted",
-  "rolled_back",
-]);
-
 /**
  * Includes `waiting`: a successful turn persists as waiting until checkpoint capture flips it to
  * completed, and waiting is only set from completed. Excludes `rolled_back`: the provider-thread
@@ -49,8 +41,6 @@ const SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES = new Set<OrchestrationV2Run["sta
   "interrupted",
   "waiting",
 ]);
-
-void TERMINAL_RUN_STATUSES;
 
 /** The chat list carries this text for each live command, so a long script is cut. */
 export const BACKGROUND_COMMAND_MAX_CHARS = 1_000;
@@ -291,11 +281,7 @@ export function derivePendingBackgroundWork(input: {
   readonly pullRequests?: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined;
 }): ReadonlyArray<PendingBackgroundWorkTask> {
   const hasActiveRun =
-    input.hasActiveRun ??
-    input.runs?.some(
-      (run) => run.status === "preparing" || run.status === "starting" || run.status === "running",
-    ) ??
-    false;
+    input.hasActiveRun ?? input.runs?.some((run) => isRunReplying(run.status)) ?? false;
   if (hasActiveRun) {
     return [];
   }

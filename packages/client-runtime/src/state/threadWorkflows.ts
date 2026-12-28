@@ -1,3 +1,4 @@
+import { isRunReplying, isRunStarted } from "@t3tools/contracts";
 import type {
   ChatAttachment,
   OrchestrationV2ProjectedTurnItem,
@@ -11,13 +12,7 @@ type Run = Projection["runs"][number];
 type Message = Projection["messages"][number];
 type ProviderSession = Projection["providerSessions"][number];
 
-const ACTIVE_RUN_STATUSES = new Set<Run["status"]>(["preparing", "starting", "running", "waiting"]);
 const MERGE_BACK_RUN_STATUSES = new Set<Run["status"]>(["waiting", "completed"]);
-const MERGE_BACK_BLOCKING_RUN_STATUSES = new Set<Run["status"]>([
-  "preparing",
-  "starting",
-  "running",
-]);
 
 export interface QueuedThreadRun {
   readonly run: Run;
@@ -36,7 +31,7 @@ export interface ThreadQueueWorkflowState {
 }
 
 export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Run | null {
-  return projection.runs.findLast((run) => ACTIVE_RUN_STATUSES.has(run.status)) ?? null;
+  return projection.runs.findLast((run) => isRunStarted(run.status)) ?? null;
 }
 
 /**
@@ -55,9 +50,7 @@ export function resolveLatestMergeBackRun(projection: Projection): Run | null {
   if (latestProviderFinishedRun === null) return null;
 
   const hasNewerActiveRun = projection.runs.some(
-    (run) =>
-      run.ordinal > latestProviderFinishedRun.ordinal &&
-      MERGE_BACK_BLOCKING_RUN_STATUSES.has(run.status),
+    (run) => run.ordinal > latestProviderFinishedRun.ordinal && isRunReplying(run.status),
   );
   return hasNewerActiveRun ? null : latestProviderFinishedRun;
 }

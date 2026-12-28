@@ -1,3 +1,4 @@
+import { isRunReplying } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   OrchestrationV2ThreadShell,
@@ -98,8 +99,7 @@ function resolveThreadAwarenessPhaseV2(
   const runStatus = thread.activityRunStatus ?? thread.status;
   if (
     thread.pendingRuntimeRequest?.kind === "user_input" &&
-    (thread.pendingRuntimeRequest.blocking !== false ||
-      !(runStatus === "preparing" || runStatus === "starting" || runStatus === "running"))
+    (thread.pendingRuntimeRequest.blocking !== false || !isRunReplying(runStatus))
   ) {
     return "waiting_for_input";
   }

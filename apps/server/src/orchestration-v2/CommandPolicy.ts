@@ -10,6 +10,7 @@ import {
   ProviderTurnId,
   RunId,
   ThreadId,
+  isRunStarted,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -151,13 +152,7 @@ function resolveDeliveryIntent(
 ): MessageDispatchMode {
   if (deliveryIntent === undefined) return requestedMode;
 
-  const activeRun = projection.runs.findLast(
-    (run) =>
-      run.status === "preparing" ||
-      run.status === "starting" ||
-      run.status === "running" ||
-      run.status === "waiting",
-  );
+  const activeRun = projection.runs.findLast((run) => isRunStarted(run.status));
   if (activeRun === undefined) return { type: "start_immediately" };
   if (deliveryIntent === "steer") {
     return { type: "steer_active", targetRunId: activeRun.id };
@@ -422,13 +417,7 @@ const decideForkExecution: CommandPolicyV2Shape["decideForkExecution"] = (input)
 };
 
 const decideMessageDispatch: CommandPolicyV2Shape["decideMessageDispatch"] = (input) => {
-  const activeRun = input.projection.runs.find(
-    (run) =>
-      run.status === "preparing" ||
-      run.status === "starting" ||
-      run.status === "running" ||
-      run.status === "waiting",
-  );
+  const activeRun = input.projection.runs.find((run) => isRunStarted(run.status));
   const modelSelection = input.requestedModelSelection ?? input.projection.thread.modelSelection;
 
   switch (input.requestedMode.type) {

@@ -4,6 +4,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
+  isRunReplying,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -164,11 +165,7 @@ const make = Effect.gen(function* () {
         task.completionWake === "settled_only" &&
         (event.payload.responseCapability.type === "live" ||
           event.payload.responseCapability.type === "mcp") &&
-        parent.runs.some(
-          (run) =>
-            run.id === task.runId &&
-            (run.status === "preparing" || run.status === "starting" || run.status === "running"),
-        )
+        parent.runs.some((run) => run.id === task.runId && isRunReplying(run.status))
       ) {
         return;
       }

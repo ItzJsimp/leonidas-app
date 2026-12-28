@@ -1,3 +1,4 @@
+import { isRunOpen, type OrchestrationV2ShellThreadStatus } from "@t3tools/contracts";
 import type {
   OrchestrationV2ProjectedTurnItem,
   ThreadSweepItem,
@@ -33,7 +34,7 @@ export interface SweepThread {
   readonly archived: boolean;
   readonly settled: boolean;
   readonly pinned: boolean;
-  readonly status: string;
+  readonly status: OrchestrationV2ShellThreadStatus;
   readonly hasPendingRequest: boolean;
   /** Timeline positions run from 0 to this count minus 1. */
   readonly visibleItemCount: number;
@@ -53,8 +54,6 @@ export interface SweepDeps {
   ) => Effect.Effect<{ verdict: "done" | "unfinished" | "unsure"; reason: string } | null>;
   readonly score?: LayaScorer;
 }
-
-const ACTIVE = new Set(["preparing", "starting", "running", "waiting", "queued"]);
 
 /** The last user message, the last finished assistant message, and which came last. */
 export function tailFromItems(items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>): ThreadTail {
@@ -103,7 +102,7 @@ export const runThreadSweep = (
     const all = yield* deps.threads;
     const eligible = all.filter(
       (thread) =>
-        !ACTIVE.has(thread.status) &&
+        !isRunOpen(thread.status) &&
         isSweepEligible(
           {
             archived: thread.archived,

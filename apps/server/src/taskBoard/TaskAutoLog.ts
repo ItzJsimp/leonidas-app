@@ -1,4 +1,4 @@
-import { FeedEventError } from "@t3tools/contracts";
+import { FeedEventError, isRunEnded } from "@t3tools/contracts";
 import type {
   FeedEventDraft,
   OrchestrationV2ConversationMessage,
@@ -18,7 +18,6 @@ import * as Stream from "effect/Stream";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { isTerminalRunStatus } from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
@@ -329,7 +328,7 @@ export const makeAutoLog = (deps: {
     if (event.type === "subagent.updated") {
       return logHelper(event.payload).pipe(Effect.catchCause(skip("helper")));
     }
-    if (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) {
+    if (event.type === "run.updated" && isRunEnded(event.payload.status)) {
       return logOutcome(event.threadId, event.payload).pipe(Effect.catchCause(skip("outcome")));
     }
     return Effect.void;
@@ -396,7 +395,7 @@ export const makeAutoLog = (deps: {
             now - DateTime.toEpochMillis(run.completedAt) <= REPLAY_WINDOW_MS;
           // logOutcome reads the whole board, so a run that every card already records skips it.
           const unrecorded = linked.some((task) => !hasMarker(task, runMarker(run.id)));
-          if (recent && isTerminalRunStatus(run.status) && unrecorded) {
+          if (recent && isRunEnded(run.status) && unrecorded) {
             yield* logOutcome(threadId, run, ledgerAfter).pipe(Effect.catchCause(skip("replay")));
           }
         }

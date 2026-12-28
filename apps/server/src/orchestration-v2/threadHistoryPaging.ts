@@ -1,3 +1,4 @@
+import { isRunOpen } from "@t3tools/contracts";
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadProjection,
@@ -421,14 +422,7 @@ function messagesForBoundedProjection(
   );
   const retainedRunIds = new Set<string>();
   for (const run of projection.runs) {
-    if (
-      run.id === latestRun?.id ||
-      run.status === "preparing" ||
-      run.status === "starting" ||
-      run.status === "running" ||
-      run.status === "waiting" ||
-      run.status === "queued"
-    ) {
+    if (run.id === latestRun?.id || isRunOpen(run.status)) {
       retainedRunIds.add(String(run.id));
       retainedMessageIds.add(String(run.userMessageId));
     }
