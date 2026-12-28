@@ -121,6 +121,12 @@ pub trait Paster: Send + Sync {
     fn copy(&self, _text: &str) -> bool {
         false
     }
+    /// A finished dictation: the words stay on the clipboard, and `paste` also sends Ctrl+V.
+    /// `private` keeps them out of the clipboard history. Returns true when pasted.
+    fn deliver(&self, text: &str, paste: bool, _private: bool) -> bool {
+        self.copy(text);
+        paste && self.paste(text)
+    }
 }
 
 /// v1.10: the reply for a take that another device recorded. `text` is empty when nothing was heard.
@@ -280,10 +286,27 @@ impl Engine {
             return;
         };
         inner.capture_lease = Some(CaptureLease {
-            target_key,
+            target_key: target_key.clone(),
             keyterms: req.keyterms,
             expires_at: Instant::now() + CAPTURE_LEASE_TTL,
         });
+        // The user opened another chat mid-take: the live preview moves there. A cleared
+        // claim keeps the last chat, so the preview never blinks during the switch.
+        if inner.state != State::Listening {
+            return;
+        }
+        match inner.active_capture.as_mut() {
+            Some(take) if take.target_key != target_key => take.target_key = target_key.clone(),
+            _ => return,
+        }
+        Self::emit(
+            &self.0,
+            Event::State {
+                state: State::Listening,
+                capture_target: Some(target_key),
+                at: now_iso(),
+            },
+        );
     }
 
     /// Keep the audio of failed takes for `retry`. Call it before the first clone.
@@ -710,7 +733,6 @@ impl Engine {
                     (active_capture, pcm_channel, shared.live_streamer.as_ref())
                 {
                     let engine_for_cb = self.clone();
-                    let target_for_cb = cap.target_key.clone();
                     let session = streamer.start(
                         rx,
                         LiveStart {
@@ -718,11 +740,7 @@ impl Engine {
                             keyterms: if private { Vec::new() } else { cap.keyterms },
                             dropped,
                             on_partial: Box::new(move |text| {
-                                engine_for_cb.emit_partial_if_current(
-                                    take_gen,
-                                    text,
-                                    target_for_cb.clone(),
-                                );
+                                engine_for_cb.emit_partial_if_current(take_gen, text);
                             }),
                         },
                     );
@@ -757,22 +775,23 @@ impl Engine {
         Ok(inner.state)
     }
 
-    fn emit_partial_if_current(&self, take_gen: u64, text: String, capture_target: String) {
+    fn emit_partial_if_current(&self, take_gen: u64, text: String) {
         let shared = &*self.0;
-        let active = {
+        let capture_target = {
             let inner = shared.inner.lock().unwrap();
-            inner.state == State::Listening && inner.take_gen == take_gen
+            if inner.state != State::Listening || inner.take_gen != take_gen {
+                return;
+            }
+            inner.active_capture.as_ref().map(|c| c.target_key.clone())
         };
-        if active {
-            Self::emit(
-                shared,
-                Event::Partial {
-                    text,
-                    capture_target: Some(capture_target),
-                    at: now_iso(),
-                },
-            );
-        }
+        Self::emit(
+            shared,
+            Event::Partial {
+                text,
+                capture_target,
+                at: now_iso(),
+            },
+        );
     }
 
     /// Discard the current recording. No-op outside `listening`.
@@ -806,6 +825,21 @@ impl Engine {
         let app = std::mem::take(&mut inner.app);
         let started_private = inner.private;
         let private = started_private || shared.transcriber.private_mode();
+        // A composer take ends where the user is now: the composer that holds the claim,
+        // else the focused window. `paste: false` is the composer's own button, so it stays.
+        let front = (shared.foreground)();
+        let claimed = inner
+            .capture_lease
+            .as_ref()
+            .filter(|l| l.expires_at > Instant::now() && is_leonidas_foreground(&front))
+            .map(|l| l.target_key.clone());
+        match (inner.active_capture.take(), claimed) {
+            (Some(take), Some(target_key)) => {
+                inner.active_capture = Some(ActiveCapture { target_key, ..take })
+            }
+            (Some(take), None) if !paste => inner.active_capture = Some(take),
+            _ => {}
+        }
         let active_capture = inner.active_capture.clone();
         let live_session = inner.live_session.take();
         // Suppress Win32 Ctrl+V whenever Leonidas Chat owns this take via Composer capture.
@@ -889,11 +923,8 @@ impl Engine {
     ) {
         let shared = &*self.0;
         let started = Instant::now();
-        let done = |text: Option<&str>| {
+        let done = || {
             if let (Some(path), Some(store)) = (&retry_of, &shared.failed) {
-                if let Some(text) = text.filter(|t| !t.is_empty()) {
-                    shared.paster.copy(text);
-                }
                 store.remove(path);
             }
         };
@@ -905,13 +936,14 @@ impl Engine {
             None => shared.transcriber.transcribe(&audio),
         };
         match stt_result {
-            Ok(t) if t.text.trim().is_empty() => done(None),
+            Ok(t) if t.text.trim().is_empty() => done(),
             Ok(t) => {
                 let transcribed = Instant::now();
                 let polished_take = shared.polisher.polish_traced(&t.text);
                 let text = polished_take.text;
                 let polished = Instant::now();
-                let pasted = paste && !text.is_empty() && shared.paster.paste(&text);
+                let private = private || t.private || shared.transcriber.private_mode();
+                let pasted = !text.is_empty() && shared.paster.deliver(&text, paste, private);
                 let at_ms = crate::contract::unix_ms_now();
                 let at = crate::contract::iso_from_unix_ms(at_ms);
                 let saved = shared.history.as_ref().map(|history| {
@@ -930,11 +962,11 @@ impl Engine {
                             total_ms: millis(started.elapsed()),
                         },
                         pasted: pasted || capture_target.is_some(),
-                        private: private || t.private || shared.transcriber.private_mode(),
+                        private,
                         at_ms,
                     })
                 });
-                done(Some(&text));
+                done();
                 Self::emit(
                     shared,
                     Event::Transcript {
@@ -1894,6 +1926,7 @@ mod tests {
         engine
             .start_with_capture(Mode::Toggle, None, Some(true), Some("env:t9".into()), None)
             .unwrap();
+        claim(&engine, Some("env:t9"));
         engine.stop(true).unwrap();
         match next_transcript_or_error(&rx) {
             Event::Transcript {
@@ -1996,5 +2029,145 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// Keeps the live callbacks, so a test can send a partial after the user moved.
+    struct HeldStreamer(Arc<Mutex<Option<LiveStart>>>);
+    impl LiveStreamer for HeldStreamer {
+        fn start(&self, _rx: Receiver<Vec<f32>>, opts: LiveStart) -> Option<Box<dyn LiveSession>> {
+            *self.0.lock().unwrap() = Some(opts);
+            None
+        }
+    }
+
+    #[derive(Default)]
+    struct Desk {
+        pasted: Mutex<Vec<String>>,
+        clipboard: Mutex<Vec<String>>,
+    }
+    impl Paster for Arc<Desk> {
+        fn paste(&self, text: &str) -> bool {
+            self.pasted.lock().unwrap().push(text.to_owned());
+            true
+        }
+        fn copy(&self, text: &str) -> bool {
+            self.clipboard.lock().unwrap().push(text.to_owned());
+            true
+        }
+    }
+
+    type Partials = Arc<Mutex<Option<LiveStart>>>;
+
+    /// An engine with live preview, and a foreground app the test can change.
+    fn follow_engine() -> (Engine, Arc<Desk>, Partials, Arc<Mutex<&'static str>>) {
+        let desk = Arc::new(Desk::default());
+        let partials = Partials::default();
+        let front = Arc::new(Mutex::new("Leonidas.exe"));
+        let read = front.clone();
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(FakeStt(Ok("my idea".into()))),
+            Box::new(UpperPolish),
+            Box::new(desk.clone()),
+            250,
+            None,
+        )
+        .with_foreground(move || (*read.lock().unwrap()).to_owned())
+        .with_live_streamer(Arc::new(HeldStreamer(partials.clone())));
+        (engine, desk, partials, front)
+    }
+
+    fn claim(engine: &Engine, key: Option<&str>) {
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: key.is_some(),
+            target_key: key.map(str::to_owned),
+            keyterms: Vec::new(),
+        });
+    }
+
+    #[test]
+    fn composer_capture_follows_the_chat_in_front() {
+        let (engine, desk, partials, _) = follow_engine();
+        claim(&engine, Some("env:old"));
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        // A chat switch: the old composer clears its claim, then the new one claims.
+        claim(&engine, None);
+        claim(&engine, Some("env:new"));
+        (partials.lock().unwrap().as_ref().unwrap().on_partial)("my".into());
+
+        let mut targets = Vec::new();
+        for _ in 0..3 {
+            match rx.recv_timeout(Duration::from_secs(1)).unwrap() {
+                Event::State { capture_target, .. } | Event::Partial { capture_target, .. } => {
+                    targets.push(capture_target.unwrap())
+                }
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        assert_eq!(targets, ["env:old", "env:new", "env:new"]);
+
+        engine.stop(true).unwrap();
+        match next_transcript_or_error(&rx) {
+            Event::Transcript {
+                pasted,
+                capture_target,
+                ..
+            } => {
+                assert!(!pasted);
+                assert_eq!(capture_target.as_deref(), Some("env:new"));
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+        assert!(desk.pasted.lock().unwrap().is_empty());
+        assert_eq!(*desk.clipboard.lock().unwrap(), ["MY IDEA"]);
+    }
+
+    #[test]
+    fn composer_take_stopped_in_another_app_pastes_there() {
+        // The second case has a stale claim: the window blur has not arrived yet.
+        for cleared in [true, false] {
+            let (engine, desk, _, front) = follow_engine();
+            claim(&engine, Some("env:old"));
+            let rx = engine.subscribe();
+            engine.start(Mode::Toggle, None).unwrap();
+            if cleared {
+                claim(&engine, None);
+            }
+            *front.lock().unwrap() = "chrome.exe";
+            engine.stop(true).unwrap();
+            assert!(matches!(
+                next_transcript_or_error(&rx),
+                Event::Transcript {
+                    pasted: true,
+                    capture_target: None,
+                    ..
+                }
+            ));
+            assert_eq!(*desk.pasted.lock().unwrap(), ["MY IDEA"]);
+            assert_eq!(*desk.clipboard.lock().unwrap(), ["MY IDEA"]);
+        }
+    }
+
+    #[test]
+    fn composer_stop_button_keeps_the_take_without_a_claim() {
+        let (engine, desk, ..) = follow_engine();
+        claim(&engine, Some("env:old"));
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        claim(&engine, None);
+        engine.stop(false).unwrap();
+        assert!(matches!(
+            next_transcript_or_error(&rx),
+            Event::Transcript {
+                pasted: false,
+                capture_target: Some(t),
+                ..
+            } if t == "env:old"
+        ));
+        assert_eq!(*desk.clipboard.lock().unwrap(), ["MY IDEA"]);
     }
 }

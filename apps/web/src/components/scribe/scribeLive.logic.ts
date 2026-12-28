@@ -17,6 +17,8 @@ export interface ScribeLiveSnapshot {
   readonly lastTranscript: string;
   /** Originating composer capture target of `lastTranscript`, if captured by Leonidas Chat. */
   readonly lastCaptureTarget: string | null;
+  /** True when the engine already pasted `lastTranscript` into the focused window. */
+  readonly lastPasted: boolean;
   /** Engine timestamp of `lastTranscript`, used to deduplicate commits across stream resubscribes. */
   readonly lastTranscriptAt: string | null;
   /** Monotonic counter incremented on every transcript event so identical takes still commit. */
@@ -40,6 +42,7 @@ export const INITIAL_SCRIBE_LIVE: ScribeLiveSnapshot = {
   captureTarget: null,
   lastTranscript: "",
   lastCaptureTarget: null,
+  lastPasted: false,
   lastTranscriptAt: null,
   transcriptSeq: 0,
   saved: [],
@@ -107,6 +110,7 @@ export function reduceScribeLive(
         captureTarget: null,
         lastTranscript: event.text,
         lastCaptureTarget: event.captureTarget ?? null,
+        lastPasted: event.pasted,
         lastTranscriptAt: event.at,
         transcriptSeq: snapshot.transcriptSeq + 1,
       };

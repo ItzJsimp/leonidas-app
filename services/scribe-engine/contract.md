@@ -369,6 +369,9 @@ Optional fields: `capture?: boolean`, `targetKey?: string`, `keyterms?: string[]
 - While listening on a captured take, the engine streams 16 kHz mono PCM16 over WebSocket to Deepgram `nova-3` (`interim_results=true&smart_format=true&punctuate=true&endpointing=300`) when Deepgram is available (or runs sliding-window local `whisper-rs` chunks in `privateMode` / offline when the local model is `ready`), applies the local dictionary to every `partial`, and retains full audio in RAM.
 - On stop, if the live stream dropped or was unavailable, the engine falls back transparently to its normal batch speech-to-text chain before running full-context polish once.
 - When `captureTarget` is present on `transcript`, Win32 `Ctrl+V` pasting is suppressed (`pasted: false`), and the HUD still counts words in its done indicator.
+- A captured take follows the user. A new claim while `listening` moves the take to that `targetKey` and sends a `state` event with it. A cleared claim keeps the last target.
+- At stop, the claim decides. With a live claim and Leonidas in front, that composer gets the text. Without one, `{"paste":true}` pastes into the focused window and `{"paste":false}` keeps the last target.
+- Every finished dictation stays on the clipboard. Private dictations are kept out of the clipboard history.
 
 ### Settings addition (v1.11)
 

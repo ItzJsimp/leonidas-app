@@ -102,10 +102,11 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
     engineTake.current = step.take;
     // Captured takes are committed persistently by `useComposerScribeCapture` (surviving
     // thread switches). Keep this path only for engines before v1.11 or non-captured mics.
-    if (step.insert !== null && !live.lastCaptureTarget) {
+    // A pasted take already landed where the user is, so inserting here would double it.
+    if (step.insert !== null && !live.lastCaptureTarget && !live.lastPasted) {
       if (!insert.current(`${step.insert} `)) setRetainedText(step.insert);
     }
-  }, [viaEngine, live.state, live.lastTranscript, live.lastCaptureTarget]);
+  }, [viaEngine, live.state, live.lastTranscript, live.lastCaptureTarget, live.lastPasted]);
   const pressEngine = async () => {
     if (engineButton.action === "none") return;
     setError("");
