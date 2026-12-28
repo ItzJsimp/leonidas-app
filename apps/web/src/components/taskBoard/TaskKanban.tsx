@@ -23,6 +23,7 @@ import { cn } from "~/lib/utils";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { subagentsCatalogQuery } from "~/state/subagents";
+import { rowTint, type ColorRule } from "./colorRules.logic";
 import { BoardCard, type CardHandlers } from "./BoardCard";
 import { useDutyRuns } from "./dutyRuns";
 import { assignableAgents, ownerOf } from "./owner.logic";
@@ -88,6 +89,7 @@ export function TaskKanbanView(props: {
   onFoldedChange: (folded: TaskBoardTaskStatus[]) => void;
   /** The shown properties. Status is the column, so a card never repeats it. */
   columns: ReadonlyArray<TaskColumn>;
+  colorRules: ReadonlyArray<ColorRule>;
   /** True under the Manual sort, where a drop also sets the place. */
   manual: boolean;
   onMoveRow: RowMove;
@@ -274,6 +276,7 @@ export function TaskKanbanView(props: {
             actions.canSendToAgent(task)
           }
           detail={detailOf(task)}
+          tint={rowTint(props.colorRules, task, projectNameFor(task, projectNames), context.team)}
           dragging={draggingId === task.id}
           dropEdge={over?.key === cell.key && over.at?.id === task.id ? over.at.edge : null}
           now={context.now}

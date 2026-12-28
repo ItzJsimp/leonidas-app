@@ -1,5 +1,11 @@
 import { useSearch } from "@tanstack/react-router";
-import { CircleCheckIcon, CloudUploadIcon, PlusIcon, SearchIcon } from "lucide-react";
+import {
+  CircleCheckIcon,
+  CloudUploadIcon,
+  ListChecksIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 
@@ -16,6 +22,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardCreate, workspaceOrgQuery } from "~/state/taskBoard";
+import { cn } from "~/lib/utils";
+import { NO_COLOR_RULES } from "./colorRules.logic";
 import { privateAreaOptions } from "./privateArea.logic";
 
 import { TaskDraftPanel } from "./TaskDraft";
@@ -507,6 +515,7 @@ export function TasksPage() {
       redo: async () => (setLayout(view, next), true),
     });
   };
+  const colorRules = prefs.colorOn ? prefs.colorRules : NO_COLOR_RULES;
   let body;
   if (board.isLoading && !inPractice) {
     body = <TaskSkeleton />;
@@ -583,6 +592,7 @@ export function TasksPage() {
   } else if (prefs.view === "board") {
     body = (
       <TaskKanbanView
+        colorRules={colorRules}
         tasks={board.visibleTasks}
         sections={board.sections}
         groupBy={prefs.boardGroupBy}
@@ -615,6 +625,7 @@ export function TasksPage() {
   } else if (prefs.view === "list") {
     body = (
       <TaskListView
+        colorRules={colorRules}
         tasks={board.visibleTasks}
         sections={board.sections}
         manual={prefs.sort === "manual"}
@@ -635,6 +646,8 @@ export function TasksPage() {
   } else {
     body = (
       <TaskDataGrid
+        colorRules={colorRules}
+        onAdd={board.environmentId && canCreate && !inPractice ? openCreate : null}
         tasks={board.visibleTasks}
         sections={board.sections}
         groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
@@ -723,6 +736,23 @@ export function TasksPage() {
     onNext: selectedId && adjacentTaskId(shownIds, selectedId, 1) ? () => step(1) : null,
   };
 
+  // Wide outer edges, as a database page has. An open card needs the room, so they close then.
+  const gutter =
+    selectedTask || draft || prefs.view === "dashboard"
+      ? undefined
+      : "@2xl/tasks:px-6 @5xl/tasks:px-10 @6xl/tasks:px-16";
+  const newTaskButton = (
+    <Button
+      aria-label="New task"
+      size={narrow ? "icon-lg" : "sm"}
+      onClick={openCreate}
+      disabled={!board.environmentId || !canCreate || inPractice}
+    >
+      <PlusIcon aria-hidden />
+      {narrow ? null : "New"}
+    </Button>
+  );
+
   return (
     <TaskPresenceProvider tasks={board.allTasks}>
       <PropertyForm
@@ -740,6 +770,8 @@ export function TasksPage() {
       >
         <WindowHeader
           title="Tasks"
+          icon={<ListChecksIcon />}
+          className={cn("pt-5", gutter)}
           inlineActions
           actions={
             <>
@@ -783,21 +815,13 @@ export function TasksPage() {
                   onEnabledChange={setShortcutsOn}
                 />
               </div>
-              <Button
-                aria-label="New task"
-                size={narrow ? "icon-lg" : "sm"}
-                onClick={openCreate}
-                disabled={!board.environmentId || !canCreate || inPractice}
-              >
-                <PlusIcon aria-hidden />
-                <span className="hidden @xl/tasks:inline">New task</span>
-              </Button>
+              {narrow ? newTaskButton : null}
             </>
           }
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex min-w-0 shrink-0 items-center gap-1 border-b border-border pr-2 pl-1">
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", gutter)}>
+          <div className="flex min-w-0 shrink-0 items-center gap-1 border-b border-border">
             <TabScroller watch={`${preset}:${savedActive?.id}:${prefs.view}`}>
               <TaskPresetTabs
                 active={preset}
@@ -866,6 +890,7 @@ export function TasksPage() {
               onHelp={openShortcutMap}
               narrow={narrow}
             />
+            {narrow ? null : newTaskButton}
           </div>
           {showTools && (searchOpen || query) ? (
             <div className="flex shrink-0 items-center border-b border-border px-3 py-1.5 @xl/tasks:hidden">

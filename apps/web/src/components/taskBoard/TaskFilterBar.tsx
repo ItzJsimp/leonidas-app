@@ -16,6 +16,7 @@ import { memo, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { ConditionalColor } from "./ConditionalColor";
 import { OPEN_MODE_LABELS, OpenModeItems } from "./TaskOpenMode";
 import { Kbd } from "~/components/ui/kbd";
 import {
@@ -179,27 +180,28 @@ function FacetItems(props: {
 /** One icon-and-text control. It turns active only when its setting is on. */
 function ControlButton(props: {
   readonly icon: ReactNode;
-  readonly label: string;
   readonly aria: string;
   readonly active?: boolean;
   readonly count?: number;
-  /** A narrow pane shows the icon alone. */
+  /** A narrow pane gives the icon a larger target. */
   readonly narrow: boolean;
 }) {
+  // Icons alone, as a database toolbar has: the labels crowded the view tabs off the row.
+  const counted = Boolean(props.count) && !props.narrow;
   return (
     <MenuTrigger
       render={
         <Button
           variant={props.active ? "secondary" : "ghost"}
-          size={props.narrow ? "icon-lg" : "compact"}
+          size={props.narrow ? "icon-lg" : counted ? "compact" : "icon-sm"}
           aria-label={props.aria}
-          className="pointer-coarse:min-h-11"
+          title={props.aria}
+          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         />
       }
     >
       {props.icon}
-      {props.narrow ? null : props.label}
-      {props.count && !props.narrow ? <span className="tabular-nums">{props.count}</span> : null}
+      {counted ? <span className="tabular-nums">{props.count}</span> : null}
     </MenuTrigger>
   );
 }
@@ -352,7 +354,6 @@ export const TaskControls = memo(function TaskControls(props: {
             <ControlButton
               narrow={props.narrow}
               icon={<ListFilterIcon />}
-              label="Filter"
               aria={filterCount > 0 ? `Filter, ${filterCount} active` : "Filter"}
               active={filterCount > 0}
               count={filterCount}
@@ -392,7 +393,6 @@ export const TaskControls = memo(function TaskControls(props: {
             <ControlButton
               narrow={props.narrow}
               icon={<ArrowUpDownIcon />}
-              label="Sort"
               aria={`Sort by ${SORT_LABELS[prefs.sort]}`}
               active={sortSet}
             />
@@ -427,7 +427,6 @@ export const TaskControls = memo(function TaskControls(props: {
               <ControlButton
                 narrow={props.narrow}
                 icon={<GroupIcon />}
-                label="Group"
                 aria={group === "none" ? "Group tasks" : `Group by ${GROUP_LABELS[group]}`}
                 active={groupSet}
               />
@@ -444,7 +443,6 @@ export const TaskControls = memo(function TaskControls(props: {
               <ControlButton
                 narrow={props.narrow}
                 icon={<SlidersHorizontalIcon />}
-                label="Properties"
                 aria="Properties"
                 active={hiddenColumns > 0}
                 count={hiddenColumns > 0 ? shownColumns : 0}
@@ -458,6 +456,14 @@ export const TaskControls = memo(function TaskControls(props: {
             </Menu>
           ) : null}
         </>
+      ) : null}
+      {props.view === "table" || props.view === "list" || props.view === "board" ? (
+        <ConditionalColor
+          prefs={prefs}
+          onPrefsChange={onPrefsChange}
+          customColumns={props.customColumns}
+          narrow={props.narrow}
+        />
       ) : null}
       {props.narrow ? null : <TaskLayoutPicker view={props.view} onChange={props.onViewChange} />}
       <Menu>

@@ -33,6 +33,8 @@ export type CardHandlers = {
 };
 
 type BoardCardProps = CardHandlers & {
+  /** The conditional color of this task, or nothing. */
+  readonly tint: string | undefined;
   readonly task: TaskView;
   readonly run: DutyRun | undefined;
   readonly selected: boolean;
@@ -132,7 +134,7 @@ function CardMenu(
 
 /** One task on the Board. Every value has a fixed place, and an empty one leaves no gap. */
 export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
-  const { task, run, busy, now, owner, detail, dropEdge } = props;
+  const { task, run, busy, now, owner, detail, dropEdge, tint } = props;
   const due = props.showDue && task.status !== "done" ? formatDue(task.due, now) : null;
   const gates = props.showGates && task.checklist?.total ? task.checklist : null;
   const { stale } = taskFlags(task, now);
@@ -143,6 +145,7 @@ export const BoardCard = memo(function BoardCard(props: BoardCardProps) {
       aria-current={props.selected ? "true" : undefined}
       className={cn(
         "group/card relative flex shrink-0 cursor-grab flex-col gap-1.5 rounded-lg border bg-card px-3 py-2.5 text-card-foreground active:cursor-grabbing",
+        tint,
         props.selected && "ring-2 ring-ring",
         (props.dragging || busy) && "opacity-40",
         dropEdge !== null &&

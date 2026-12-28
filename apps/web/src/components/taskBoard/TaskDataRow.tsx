@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 import { TruncatedText } from "../windows/shared/TruncatedText";
+import { ROW_TINT, taskColors, type ColorRule } from "./colorRules.logic";
 import { LiveStepChip } from "./LiveStepChip";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import {
@@ -68,6 +69,7 @@ export type RowProps = {
   readonly onCheck: ((id: string) => void) | undefined;
   /** Set on a phone under the Manual sort: the row shows move buttons. */
   readonly onStep?: ((id: string, direction: -1 | 1) => void) | undefined;
+  readonly colorRules: ReadonlyArray<ColorRule>;
   readonly canUp?: boolean;
   readonly canDown?: boolean;
 };
@@ -330,8 +332,10 @@ export const DataRow = memo(function DataRow(props: RowProps) {
     />
   ) : null;
 
+  const colors = taskColors(props.colorRules, task, props.projectName, props.team);
   const shared = cn(
     "group/row relative border-b",
+    colors.row && ROW_TINT[colors.row],
     "hover:bg-accent/40",
     selected && "bg-sidebar-row-active ring-1 ring-inset ring-border hover:bg-sidebar-row-active",
     busy && "opacity-60",
@@ -350,6 +354,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         <div
           className={cn(
             "relative flex flex-col gap-2 rounded-lg border bg-card p-3",
+            colors.row && ROW_TINT[colors.row],
             selected && "bg-sidebar-row-active ring-1 ring-inset ring-ring",
           )}
         >
@@ -453,7 +458,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
       // Swap in the live cells before the press starts: a press on a node that a later render
       // removes fires no click.
       onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
-      className={cn(shared, "grid h-10 items-center gap-x-2 pr-2")}
+      className={cn(shared, "grid h-9 items-center gap-x-2 pr-2")}
       style={{ gridTemplateColumns: props.template }}
     >
       {check}
@@ -462,7 +467,14 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         {move}
       </div>
       {columns.map((column) => (
-        <div key={column} role="cell" className="min-w-0 overflow-hidden">
+        <div
+          key={column}
+          role="cell"
+          className={cn(
+            "flex h-full min-w-0 items-center overflow-hidden border-l border-border pl-2",
+            colors.properties[column] && ROW_TINT[colors.properties[column]],
+          )}
+        >
           {isCustomColumn(column) ? custom(column) : cells[column]}
         </div>
       ))}

@@ -37,6 +37,7 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
+import { rowTint, type ColorRule } from "./colorRules.logic";
 import { ChecklistBar, DueChip, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { TruncatedText } from "../windows/shared/TruncatedText";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
@@ -98,6 +99,8 @@ type RowProps = {
   readonly onStep: ((id: string, direction: -1 | 1) => void) | undefined;
   readonly canUp: boolean;
   readonly canDown: boolean;
+  /** The conditional color of this task, or nothing. */
+  readonly tint: string | undefined;
 };
 
 const TaskRow = memo(function TaskRow({
@@ -120,6 +123,7 @@ const TaskRow = memo(function TaskRow({
   onStep,
   canUp,
   canDown,
+  tint,
 }: RowProps) {
   const open = isOpen(task);
   const done = task.status === "done";
@@ -154,7 +158,9 @@ const TaskRow = memo(function TaskRow({
       onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
       role="listitem"
       className={cn(
-        "@container group/row relative flex items-center gap-1 border-b pr-2 pl-3 hover:bg-accent/40",
+        "@container group/row relative flex items-center gap-1 border-b pr-2 pl-3",
+        tint,
+        "hover:bg-accent/40",
         // A lighter fill keeps status badges at 4.5:1 in light mode; the left bar marks the selection.
         selected &&
           "bg-accent/50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary hover:bg-accent/50",
@@ -365,6 +371,7 @@ function GroupHeader({
 }
 
 export function TaskListView(props: {
+  colorRules: ReadonlyArray<ColorRule>;
   tasks: ReadonlyArray<TaskView>;
   sections: ReadonlyArray<TaskSectionGroup>;
   groupBy: TaskListGroupBy;
@@ -492,6 +499,12 @@ export function TaskListView(props: {
       />
     ) : (
       <TaskRow
+        tint={rowTint(
+          props.colorRules,
+          item.task,
+          projectNameFor(item.task, projectNames),
+          context.team,
+        )}
         busy={actions.isBusy(item.task.id)}
         canSend={actions.canSendToAgent(item.task)}
         mine={sameMember(item.task.claimedBy, context.member)}

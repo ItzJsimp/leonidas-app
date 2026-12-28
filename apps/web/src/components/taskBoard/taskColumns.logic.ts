@@ -27,7 +27,7 @@ const DEFAULT_WIDTH: Record<BuiltInColumn, number> = {
   project: 128,
   owner: 112,
   due: 112,
-  gates: 88,
+  gates: 112,
 };
 // The live Status cell spends 50 px on chrome (trigger and chip padding, icon, gaps, chevron).
 // 80 px keeps the icon and 3 characters of text visible.

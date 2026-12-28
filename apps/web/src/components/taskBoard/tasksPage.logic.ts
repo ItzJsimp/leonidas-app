@@ -7,6 +7,7 @@ import type {
 
 import { inDailyFocus } from "@t3tools/client-runtime/task-board/daily-planning";
 
+import { DEFAULT_COLOR_RULES, parseColorRules, type ColorRule } from "./colorRules.logic";
 import { DEFAULT_OWNER_LENS, parseOwnerLens, type OwnerLens } from "./owner.logic";
 
 import {
@@ -81,6 +82,9 @@ export type TasksPrefs = {
   openIn: Partial<Record<TasksView, OpenMode>>;
   /** The manual row order: task id to rank. Stays on this device, never in a saved view. */
   ranks: Record<string, number>;
+  /** Conditional color: off keeps the rules for later. */
+  colorOn: boolean;
+  colorRules: ReadonlyArray<ColorRule>;
 };
 
 export const openModeFor = (prefs: TasksPrefs, view: TasksView): OpenMode =>
@@ -126,6 +130,8 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   boardFolded: ["done"],
   flag: null,
   openIn: {},
+  colorOn: true,
+  colorRules: DEFAULT_COLOR_RULES,
   ranks: {},
 };
 
@@ -236,6 +242,8 @@ export function parseTasksPrefs(raw: string | null): TasksPrefs {
       : DEFAULT_TASKS_PREFS.boardFolded,
     flag: record.flag === "stale" || record.flag === "noGates" ? record.flag : null,
     openIn: parseOpenIn(record.openIn),
+    colorOn: record.colorOn !== false,
+    colorRules: parseColorRules(record.colorRules),
     ranks: parseRanks(record.ranks),
   };
 }

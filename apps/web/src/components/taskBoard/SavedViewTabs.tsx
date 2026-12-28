@@ -1,5 +1,5 @@
 import type { TaskBoardSavedView } from "@t3tools/contracts";
-import { PlusIcon, XIcon } from "lucide-react";
+import { BookmarkIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -9,7 +9,7 @@ import { cn } from "~/lib/utils";
 import { rovingGroup } from "~/lib/rovingGroup";
 
 import { MAX_SAVED_VIEWS, MAX_VIEW_NAME } from "./savedViews.logic";
-import { TAB_CLASS } from "./TaskViewBar";
+import { TAB_CLASS, TAB_OFF_CLASS, TAB_ON_CLASS } from "./TaskViewBar";
 
 /** The member's own named views, after the fixed tabs, with a button that saves the current page. */
 export function SavedViewTabs(props: {
@@ -40,13 +40,9 @@ export function SavedViewTabs(props: {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => props.onPick(view)}
-                  className={cn(
-                    TAB_CLASS,
-                    selected
-                      ? "pr-8 font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-primary"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
+                  className={cn(TAB_CLASS, selected ? cn(TAB_ON_CLASS, "pr-8") : TAB_OFF_CLASS)}
                 >
+                  <BookmarkIcon aria-hidden className="size-3.5" />
                   <span className="max-w-44 truncate">{view.name}</span>
                 </button>
                 {selected ? (
