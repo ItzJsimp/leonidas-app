@@ -181,6 +181,79 @@ fn content_words(text: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Words that do not count as dropped: filler, and spoken numbers, which become digits
+/// ("zero point one two four" is five words and "0.124" is one).
+const UNCOUNTED: [&str; 54] = [
+    "um",
+    "uh",
+    "er",
+    "ah",
+    "hmm",
+    "like",
+    "you",
+    "know",
+    "i",
+    "mean",
+    "basically",
+    "literally",
+    "so",
+    "yeah",
+    "okay",
+    "ok",
+    "well",
+    "actually",
+    "just",
+    "and",
+    "kind",
+    "of",
+    "point",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+    "hundred",
+    "thousand",
+    "percent",
+];
+
+/// The reply lost more than 10% of the words that count. Short takes are skipped: one false
+/// start there is already more than 10%. Measured on real takes: it refuses 2 of 1000
+/// replies from the primary model and 32 of 380 from the backup (2026-12-26).
+fn drops_words(reply: &str, input: &str) -> bool {
+    let count = |text: &str| {
+        text.to_lowercase()
+            .split(|c: char| !is_word(c))
+            .filter(|w| w.contains(char::is_alphabetic) && !UNCOUNTED.contains(w))
+            .count()
+    };
+    let spoken = count(input);
+    spoken >= 20 && count(reply) * 10 < spoken * 9
+}
+
 #[derive(Debug)]
 enum CallError {
     Api(ApiError),
@@ -250,6 +323,8 @@ struct Prompt {
     input: String,
     max_tokens: usize,
     rewrite: bool,
+    /// The built-in instructions keep every word. A user's own may ask for shorter text.
+    keep_words: bool,
 }
 
 const FRAME_TAIL: &str = "Clean and polish the verbatim audio transcript above. \
@@ -321,6 +396,7 @@ impl GroqPolisher {
                     + 512,
             )),
             rewrite: true,
+            keep_words: false,
         };
         self.race(&Arc::new(prompt))
             .map(|(text, _)| text)
@@ -334,6 +410,7 @@ impl GroqPolisher {
             .unwrap_or_else(|e| e.into_inner())
             .1
             .clone();
+        let keep_words = system == DEFAULT_INSTRUCTIONS;
         if !vocabulary.is_empty() {
             system.push_str("\n\nKnown terms (spell them exactly like this):\n");
             system.push_str(vocabulary);
@@ -358,6 +435,7 @@ impl GroqPolisher {
             ],
             input: text.to_owned(),
             rewrite: false,
+            keep_words,
             max_tokens: 2048.min(1024.max((words as f64 * 2.5) as usize + 256)),
         }
     }
@@ -545,7 +623,12 @@ fn call_model(
             Ok(text)
         }
     } else {
-        accept_reply(content, &prompt.input)
+        accept_reply(content, &prompt.input).and_then(|text| {
+            if prompt.keep_words && drops_words(&text, &prompt.input) {
+                return Err(CallError::Rejected);
+            }
+            Ok(text)
+        })
     }
 }
 
@@ -951,6 +1034,38 @@ mod tests {
         assert_eq!(log.len(), 2);
         assert_eq!(log[0].json()["reasoning_effort"], "none");
         assert!(log[1].json()["reasoning_effort"].is_null());
+    }
+
+    #[test]
+    fn a_reply_that_drops_words_is_refused_unless_the_user_wrote_the_instructions() {
+        const LONG: &str = "um so the new sidebar should keep every project in the same order after a restart and like the search box should stay open when someone clicks another chat";
+        const FULL: &str = "The new sidebar should keep every project in the same order after a restart, and the search box should stay open when someone clicks another chat.";
+        const SHORT: &str = "The sidebar should keep every project in the same order and the search box should stay open.";
+        let server = Server::start(|request| {
+            Reply::chat(if request.text().contains("primary-m") {
+                SHORT
+            } else {
+                FULL
+            })
+        });
+        let result = polisher(&server).polish_traced(LONG);
+        assert_eq!(
+            (result.text.as_str(), result.by.as_str()),
+            (FULL, "groq/backup-m")
+        );
+
+        let numbers = format!("{LONG} on version zero point one two four point one six four");
+        let digits = format!("{} on version 0.124.164.", FULL.trim_end_matches('.'));
+        assert!(!drops_words(&digits, &numbers));
+
+        let server = Server::start(|_| Reply::chat(SHORT));
+        // No model kept the words, so the transcript itself is pasted.
+        assert_eq!(polisher(&server).polish(LONG), LONG);
+        let dictionary = Arc::new(SharedDictionary::new(PathBuf::from("none.json")));
+        let own = polisher_with(&server, Some("k"), dictionary, |p| {
+            p.instructions = Some("Make it shorter.".into());
+        });
+        assert_eq!(own.polish(LONG), SHORT);
     }
 
     #[test]
