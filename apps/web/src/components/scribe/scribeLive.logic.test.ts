@@ -77,6 +77,7 @@ describe("reduceScribeLive", () => {
       { type: "state", state: "ready", at: "t" },
     ]);
     expect(done.lastTranscript).toBe("Hello there.");
+    expect(done.lastPasted).toBe(false);
     expect(
       reduceScribeLive(done, { type: "state", state: "listening", at: "t" }).lastTranscript,
     ).toBe("");

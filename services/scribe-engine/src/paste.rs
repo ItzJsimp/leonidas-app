@@ -1,7 +1,7 @@
-//! Paste into the focused window: clipboard, then Ctrl+V, then restore.
+//! Paste into the focused window: clipboard, then Ctrl+V.
 //!
-//! Only plain text (`CF_UNICODETEXT`) is saved and restored. Images or files on the
-//! clipboard before a dictation are not brought back.
+//! A dictation stays on the clipboard. A rewrite restores the old clipboard: only plain text
+//! (`CF_UNICODETEXT`) is saved, so images or files from before are not brought back.
 
 use crate::engine::Paster;
 
@@ -50,6 +50,18 @@ impl Paster for ClipboardPaster {
         #[cfg(not(windows))]
         {
             let _ = text;
+            false
+        }
+    }
+
+    fn deliver(&self, text: &str, paste: bool, private: bool) -> bool {
+        #[cfg(windows)]
+        {
+            win::deliver(text, paste, private)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (text, paste, private);
             false
         }
     }
@@ -269,6 +281,26 @@ mod win {
         Clipboard::open().is_some_and(|clip| clip.write_text(&to_clipboard_utf16(text), false))
     }
 
+    fn send_ctrl_v() -> bool {
+        let v = u16::from(b'V');
+        send(&[
+            key(VK_CONTROL, false),
+            key(v, false),
+            key(v, true),
+            key(VK_CONTROL, true),
+        ])
+    }
+
+    /// A dictation stays on the clipboard: no restore of the old content.
+    pub fn deliver(text: &str, send_paste: bool, private: bool) -> bool {
+        if send_paste {
+            release_modifiers();
+        }
+        let units = to_clipboard_utf16(text);
+        let written = Clipboard::open().is_some_and(|clip| clip.write_text(&units, private));
+        written && send_paste && send_ctrl_v()
+    }
+
     pub fn paste(text: &str) -> bool {
         release_modifiers();
         let units = to_clipboard_utf16(text);
@@ -283,13 +315,7 @@ mod win {
             // SAFETY: plain query.
             (saved, unsafe { GetClipboardSequenceNumber() })
         };
-        let v = u16::from(b'V');
-        if !send(&[
-            key(VK_CONTROL, false),
-            key(v, false),
-            key(v, true),
-            key(VK_CONTROL, true),
-        ]) {
+        if !send_ctrl_v() {
             return false;
         }
         if let Some(saved) = saved {

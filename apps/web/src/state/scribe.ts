@@ -52,6 +52,8 @@ export const scribeStop = createEnvironmentRpcCommand(connectionAtomRuntime, {
 export const scribeSetCapture = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:scribe:set-capture",
   tag: WS_METHODS.scribeSetCapture,
+  // In order: a chat switch sends "clear" then "claim", and the claim must arrive last.
+  concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
 });
 
 export const scribeRetry = createEnvironmentRpcCommand(connectionAtomRuntime, {
