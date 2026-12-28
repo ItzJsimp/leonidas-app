@@ -306,11 +306,13 @@ export function deriveUpdateRailStatus(input: {
   readonly versionLabel: string;
 }): UpdateRailStatus {
   const kind = input.isElectron ? resolveUpdatePill(input.state, input.noticeLevel) : null;
+  // The version stays in view while an update is pending.
+  const version = `v${input.versionLabel}`;
   if (kind === "ready") {
     return {
       kind,
       tone: "update",
-      label: "Update ready",
+      label: `${version} · Update ready`,
       tooltip: "An update is ready to install. Select to see release notes and update options.",
     };
   }
@@ -320,7 +322,7 @@ export function deriveUpdateRailStatus(input: {
     return {
       kind,
       tone: "update",
-      label: `Updating${suffix}`,
+      label: `${version} · Updating${suffix}`,
       tooltip: "Downloading a Leonidas update in the background. Select to view release history.",
     };
   }
@@ -328,14 +330,14 @@ export function deriveUpdateRailStatus(input: {
     return {
       kind,
       tone: "warning",
-      label: "Update paused",
+      label: `${version} · Update paused`,
       tooltip: "The last update download stopped. Select to inspect release status.",
     };
   }
   return {
     kind: null,
     tone: "muted",
-    label: `v${input.versionLabel}`,
+    label: version,
     tooltip: "Version of Leonidas. Select to see what changed in each update.",
   };
 }

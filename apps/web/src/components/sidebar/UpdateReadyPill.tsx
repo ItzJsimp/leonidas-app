@@ -152,11 +152,10 @@ function ReadyPill({
                   Ready
                 </span>
               </div>
-              {summary.updateCount ? (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {summary.updateCount} updates since {state.currentVersion}
-                </p>
-              ) : null}
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                You have {state.currentVersion}
+                {summary.updateCount ? ` · ${summary.updateCount} updates behind` : ""}
+              </p>
               {summary.highlights.length > 0 ? (
                 <ul className="mt-3 space-y-2">
                   {summary.highlights.map((note) => (
@@ -277,6 +276,7 @@ function LocalBuildPill({
         <PopoverPopup side="top" align="start" aria-label="What changed in this local build">
           <div className="w-80 max-w-[calc(100vw-2rem)]">
             <h2 className="text-sm font-semibold">{label}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">You have {state.currentVersion}</p>
             {failed ? (
               <p className="mt-2 text-sm break-words text-muted-foreground">{build.message}</p>
             ) : null}
