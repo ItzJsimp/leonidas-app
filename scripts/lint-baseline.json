@@ -117,7 +117,7 @@
   "apps/server/src/workspace/PromptSuggestion.test.ts\tt3code(no-manual-effect-runtime-in-tests)": 4,
   "apps/server/src/workspace/PromptSuggestion.ts\tt3code(namespace-node-imports)": 1,
   "apps/server/src/workspace/SkillPick.ts\tt3code(prefer-effect-fn)": 1,
-  "apps/server/src/ws.ts\tt3code(prefer-effect-fn)": 12,
+  "apps/server/src/ws.ts\tt3code(prefer-effect-fn)": 4,
   "apps/server/src/wsRpcHandlers.ts\tt3code(prefer-effect-fn)": 1,
   "apps/web/src/components/aiosFile/AiosFileView.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/aiosFile/useOpenAiosFile.ts\tt3code(no-manual-memo)": 1,

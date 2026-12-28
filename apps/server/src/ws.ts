@@ -1,36 +1,20 @@
-import {
-  DevPreviewError,
-  ImagesError,
-  OrchestrationDispatchCommandError,
-  ScribeEngineError,
-  TaskBoardReadError,
-} from "@t3tools/contracts";
+import { DevPreviewError, ScribeEngineError } from "@t3tools/contracts";
+import { makeMailRpcHandlers } from "./mail/mailRpcHandlers.ts";
+import { makeTaskBoardRpcHandlers } from "./taskBoard/taskBoardRpcHandlers.ts";
+import { makeProjectRpcHandlers } from "./project/projectRpcHandlers.ts";
+import { makeImageRpcHandlers } from "./images/imageRpcHandlers.ts";
+import { makeTradingRpcHandlers } from "./trading/tradingRpcHandlers.ts";
+import { makeSubagentRpcHandlers } from "./subagents/subagentRpcHandlers.ts";
+import { makeAcpRegistryRpcHandlers } from "./provider/acpRegistryRpcHandlers.ts";
+import { readTaskBoardProjects } from "./taskBoard/taskBoardProjects.ts";
 import * as DevPreviewService from "./devPreview/DevPreviewService.ts";
-import * as ImageService from "./images/ImageService.ts";
 import * as LocalModelsService from "./localModels/LocalModelsService.ts";
 import * as RestartPauseService from "./orchestration-v2/RestartPauseService.ts";
 import * as AttachmentArchive from "./files/AttachmentArchive.ts";
-import * as SubagentRuns from "./subagents/SubagentRuns.ts";
-import * as SubagentDraftLive from "./subagents/subagentDraftLive.ts";
-import { readDailyReview, reopenProofClose } from "./taskBoard/dailyReview.ts";
-import { isPathInRoot } from "./taskBoard/aiosWorkspaces.ts";
-import * as WorkspacePictures from "./taskBoard/workspacePictures.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
-import { makeWorkspaceVersioner } from "./taskBoard/workspaceVersion.ts";
 import * as AreaSyncService from "./areaSync/AreaSyncService.ts";
 import { syncTeachStatus } from "./teachStatus/teachStatus.ts";
-import { SpawnApprovals } from "./subagents/SpawnApprovals.ts";
 import { ThreadBlockCopyRepository } from "./persistence/ThreadBlockCopies.ts";
-import { wakeThreadAfterLateSpawnApproval } from "./subagents/wakeAfterSpawnApproval.ts";
-import { readAiosModelTiersNear } from "./subagents/spawnTiers.ts";
-import { listSubagents, subagentSources } from "./subagents/subagentCatalog.ts";
-import { subagentWorkspaceProjects } from "./subagents/workspaceProjects.ts";
-import {
-  createStudioSubagent,
-  deleteStudioSubagent,
-  duplicateStudioSubagent,
-  updateStudioSubagent,
-} from "./subagents/subagentStudioWrites.ts";
 import { appendDraft, feedStream } from "./events/eventsRpc.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
 import * as DutyService from "./duties/DutyService.ts";
@@ -42,7 +26,6 @@ import * as MarketingRpc from "./marketing/marketingRpc.ts";
 import * as ContentRpc from "./content/contentRpc.ts";
 import * as HardwareWatch from "./hardwareWatch/HardwareWatch.ts";
 import * as SystemCare from "./hardwareWatch/SystemCare.ts";
-import * as PromptPrediction from "./workspace/PromptPrediction.ts";
 import * as VoiceDictation from "./scribe/VoiceDictation.ts";
 import * as VoiceKeyStore from "./scribe/VoiceKeyStore.ts";
 import * as ScribeEngine from "./scribe/ScribeEngine.ts";
@@ -61,31 +44,6 @@ import {
 } from "./provider/PonytailEnsure.ts";
 import { readGameModeStatus, runGameModeAction } from "./gameMode/gameMode.ts";
 import { readReleaseStatus } from "./releaseStatus/releaseStatus.ts";
-import { homeNews, homeWeather } from "./taskBoard/homeFeeds.ts";
-import { appendTradingEvents } from "./trading/appendTradingEvents.ts";
-import { crewResult, makeCrewRunner } from "./trading/crewRunner.ts";
-import { saveTradingSettings } from "./trading/tradingSettings.ts";
-import { readTradingState, requireTradingRoot } from "./trading/readTradingState.ts";
-import { readTradingRiskRules } from "./trading/tradingRiskRules.ts";
-import { savePackConsent } from "./trading/tradingPack.ts";
-import {
-  importTradingExport,
-  listTradingImports,
-  makeTradingImportWatch,
-} from "./trading/tradingImports.ts";
-import { addManualTrade } from "./trading/tradingManualTrade.ts";
-import { readDayNote, saveDayNote } from "./trading/tradingDays.ts";
-import { readScreenshot, saveScreenshot } from "./trading/tradingScreenshots.ts";
-import {
-  listResources,
-  readLibraryIndex,
-  readLibraryPage,
-  saveResource,
-  searchLibrary,
-} from "./trading/tradingLibrary.ts";
-import * as PromptSuggestion from "./workspace/PromptSuggestion.ts";
-import * as SkillPick from "./workspace/SkillPick.ts";
-import { isListedSkillFile, isSkillRoot, readSkillDetail } from "./workspace/SkillDetail.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Crypto from "effect/Crypto";
 import * as ArchiveRetro from "./orchestration-v2/ArchiveRetro.ts";
@@ -102,8 +60,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { readCoreSkillUpdate, takeCoreSkill } from "./provider/CoreSkillLinks.ts";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -113,9 +69,6 @@ import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import { subscribeCodexAuthCallback } from "./provider/CodexAuthCallback.ts";
 import {
-  DEFAULT_SUBAGENT_FREE_TIER_MODELS,
-  SubagentEditError,
-  AcpRegistryOperationError,
   CommandId,
   authScopeResponse,
   AuthAccessStreamError,
@@ -137,12 +90,6 @@ import {
   type GitActionProgressEvent,
   type GitManagerServiceError,
   type MessageId,
-  type AcpRegistryImportSessionInput,
-  type AcpRegistryDeleteSessionInput,
-  type AcpRegistryDisableProviderInput,
-  type AcpRegistryListProvidersInput,
-  type AcpRegistryListSessionsInput,
-  type AcpRegistrySetProviderInput,
   OrchestrationGetFullThreadDiffError,
   OrchestrationSearchThreadsError,
   OrchestrationV2SearchThreadError,
@@ -157,18 +104,8 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadStreamItem,
-  type ProjectEntriesFailure,
-  type ProjectFileFailure,
-  type ProjectFileOperation,
-  type ProjectMutation,
-  ProjectListEntriesError,
   InstructionFileError,
   type InstructionFileReadInput,
-  ProjectReadFileError,
-  ProjectSearchContentsError,
-  ProjectSearchEntriesError,
-  ProjectWriteFileError,
-  ProjectMutationError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
   RelayClientInstallFailedError,
@@ -187,13 +124,11 @@ import {
   EnvironmentAuthorizationError,
   type Project,
   type ProjectId,
-  type ProviderDriverKind,
   type ProviderInstanceId,
   ThreadId,
   type TerminalMetadataStreamEvent,
   type PullRequestRef,
   WS_METHODS,
-  WsRpcGroup,
 } from "@t3tools/contracts";
 import {
   HttpRouter,
@@ -203,8 +138,6 @@ import {
 } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
-import type * as ServerSecretStore from "./auth/ServerSecretStore.ts";
-import type * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as ServerConfig from "./config.ts";
@@ -221,7 +154,6 @@ import {
 } from "./orchestration-v2/contextBreakdown.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as SavedItems from "./savedItems/SavedItemService.ts";
 import * as SavedItemExecution from "./savedItems/SavedItemExecution.ts";
@@ -270,8 +202,6 @@ import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import { LEONIDAS_REPLY_STYLE } from "@t3tools/provider-core/server/outputStandard";
@@ -311,10 +241,8 @@ import { parseBase64DataUrl } from "./imageMime.ts";
 import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
-import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
-import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
@@ -325,8 +253,6 @@ import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
-import { projectMutationOperation } from "./project/ProjectMutation.ts";
-import { describeProjectMutationFailure } from "./project/projectMutationMessage.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
@@ -339,7 +265,7 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
-import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
+import { rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
@@ -353,7 +279,6 @@ import { HttpClient } from "effect/http";
 import { testApiKey } from "./apiKeys/testApiKey.ts";
 import * as ModelBenchmarks from "./benchmarks/ModelBenchmarks.ts";
 import * as Calendar from "./calendar/Calendar.ts";
-import * as Mail from "./mail/Mail.ts";
 import { readModelRunStats } from "./benchmarks/ModelRunStats.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -375,7 +300,6 @@ import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
-import { onlyCardsLinkedTo, onlyProjectCards } from "@t3tools/shared/taskPresence";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
@@ -383,7 +307,12 @@ import {
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
-import { makeHandlerContext, type HandlerMap } from "./wsRpcHandlers.ts";
+import {
+  makeHandlerContext,
+  ServerWsRpcGroup,
+  type WsRpcHandlers,
+  type WsRpcHandlerServices,
+} from "./wsRpcHandlers.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
@@ -580,63 +509,6 @@ const persistChatAttachments = Effect.fn("ws.assets.persistChatAttachments")(fun
   );
 });
 
-function projectEntriesFailureContext(error: WorkspaceEntries.WorkspaceEntriesError): {
-  readonly failure: ProjectEntriesFailure;
-  readonly normalizedCwd?: string;
-  readonly timeout?: string;
-  readonly detail?: string;
-} {
-  switch (error._tag) {
-    case "WorkspaceRootNotExistsError":
-      return {
-        failure: "workspace_root_not_found",
-        normalizedCwd: error.normalizedWorkspaceRoot,
-      };
-    case "WorkspaceRootCreateFailedError":
-      return {
-        failure: "workspace_root_create_failed",
-        normalizedCwd: error.normalizedWorkspaceRoot,
-      };
-    case "WorkspaceRootStatFailedError":
-      return {
-        failure: "workspace_root_stat_failed",
-        normalizedCwd: error.normalizedWorkspaceRoot,
-        detail: error.phase,
-      };
-    case "WorkspaceRootNotDirectoryError":
-      return {
-        failure: "workspace_root_not_directory",
-        normalizedCwd: error.normalizedWorkspaceRoot,
-      };
-    case "WorkspaceEntriesReadDirectoryError":
-      return {
-        failure: "directory_list_failed",
-        ...(error.cwd !== undefined ? { normalizedCwd: error.cwd } : {}),
-        detail: error.message,
-      };
-    case "WorkspaceSearchIndexCreateFailed":
-      return {
-        failure: "search_index_create_failed",
-        normalizedCwd: error.cwd,
-        detail: error.reason,
-      };
-    case "WorkspaceSearchIndexScanTimedOut":
-      return {
-        failure: "search_index_scan_timed_out",
-        normalizedCwd: error.cwd,
-        timeout: error.timeout,
-      };
-    case "WorkspaceSearchIndexSearchFailed":
-      return {
-        failure: "search_index_search_failed",
-        normalizedCwd: error.cwd,
-        detail: error.reason,
-      };
-    default:
-      return unexpectedCompatibilityError(error);
-  }
-}
-
 function filesystemBrowseFailureContext(error: WorkspaceEntries.WorkspaceEntriesBrowseError): {
   readonly failure: FilesystemBrowseFailure;
   readonly parentPath?: string;
@@ -649,48 +521,6 @@ function filesystemBrowseFailureContext(error: WorkspaceEntries.WorkspaceEntries
       return { failure: "current_project_required" };
     case "WorkspaceEntriesReadDirectoryError":
       return { failure: "read_directory_failed", parentPath: error.parentPath };
-    default:
-      return unexpectedCompatibilityError(error);
-  }
-}
-
-function projectFileFailureContext(
-  error:
-    | WorkspaceFileSystem.WorkspaceFileSystemError
-    | WorkspacePaths.WorkspacePathOutsideRootError
-    | KnownWorkspaces.UnknownWorkspaceError,
-): {
-  readonly failure: ProjectFileFailure;
-  readonly resolvedPath?: string;
-  readonly resolvedWorkspaceRoot?: string;
-  readonly operation?: ProjectFileOperation;
-  readonly operationPath?: string;
-} {
-  switch (error._tag) {
-    case "WorkspacePathOutsideRootError":
-    case "UnknownWorkspaceError":
-      return { failure: "workspace_path_outside_root" };
-    case "WorkspaceFileSystemOperationError":
-      return {
-        failure: "operation_failed",
-        resolvedPath: error.resolvedPath,
-        operation: error.operation,
-        operationPath: error.operationPath,
-      };
-    case "WorkspaceFilePathEscapeError":
-      return {
-        failure: "resolved_path_outside_root",
-        resolvedPath: error.resolvedPath,
-        resolvedWorkspaceRoot: error.resolvedWorkspaceRoot,
-      };
-    case "WorkspacePathNotFileError":
-      return { failure: "path_not_file", resolvedPath: error.resolvedPath };
-    case "WorkspaceBinaryFileError":
-      return { failure: "binary_file", resolvedPath: error.resolvedPath };
-    case "WorkspacePathExistsError":
-      return { failure: "path_exists", resolvedPath: error.resolvedPath };
-    case "WorkspaceFileChangedError":
-      return { failure: "file_changed", resolvedPath: error.resolvedPath };
     default:
       return unexpectedCompatibilityError(error);
   }
@@ -720,28 +550,6 @@ function stripHeavyProviderStartupMetadata(
   });
   return stripped ? next : providers;
 }
-
-// Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
-const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
-type WsRpcHandlerServices =
-  | Crypto.Crypto
-  | FileSystem.FileSystem
-  | OrchestrationEventStore.OrchestrationEventStore
-  | Orchestrator.OrchestratorV2
-  | Path.Path
-  | ProjectEnrichmentService.ProjectEnrichmentService
-  | ProjectFaviconResolver.ProjectFaviconResolver
-  | ProjectService.ProjectService
-  | ProjectStore.ProjectStoreV2
-  | ServerConfig.ServerConfig
-  | ServerSecretStore.ServerSecretStore
-  | SqlClient.SqlClient
-  | ThreadManagementService.ThreadManagementService
-  | TraceDiagnostics.TraceDiagnostics
-  | WorkspacePaths.WorkspacePaths;
-type WsRpcHandlers = HandlerMap<RpcGroup.Rpcs<typeof ServerWsRpcGroup>, WsRpcHandlerServices>;
-// Shared by every connection, so two clients on one board compare against one copy.
-const versionWorkspaceReply = makeWorkspaceVersioner();
 
 // Replaying each intervening event costs a shell refetch; past this gap a
 // single O(active-threads) snapshot is cheaper and bounded.
@@ -1432,7 +1240,6 @@ export const layerWsRpc = (
       };
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
-      const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const savedItems = yield* SavedItems.SavedItemService;
       const savedItemExecution = yield* SavedItemExecution.SavedItemExecution;
@@ -1477,14 +1284,12 @@ export const layerWsRpc = (
       const chatQuotaPath = yield* Path.Path;
       const modelBenchmarks = yield* ModelBenchmarks.ModelBenchmarks;
       const calendar = yield* Calendar.Calendar;
-      const mail = yield* Mail.Mail;
       const apiKeyHttpClient = yield* HttpClient.HttpClient;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const repositoryIdentityResolver =
         yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
       const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
       const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
       const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
@@ -1501,19 +1306,9 @@ export const layerWsRpc = (
       const previewManager = yield* PreviewManager.PreviewManager;
       const portDiscovery = yield* PortScanner.PortDiscovery;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
-      const hostEnvironment = yield* HostProcess.Environment;
-      const corePath = yield* Path.Path;
-      // The unpacked core skills the desktop ships. Null in dev builds and tests.
-      const coreSkillsDir = Effect.sync(() => {
-        const pluginDir = hostEnvironment.LEONIDAS_CORE_SKILLS_PLUGIN_DIR?.trim();
-        return pluginDir ? corePath.join(pluginDir, "skills") : null;
-      });
       const modelManifest = yield* ModelManifest.ModelManifest;
       const providerLatestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
-      const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
-      const acpRegistryRuntimeCoordinator =
-        yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
       const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
       const providerAuth = yield* ProviderAuthService.ProviderAuthService;
       const providerInstallation = yield* makeProviderInstallation();
@@ -1528,32 +1323,9 @@ export const layerWsRpc = (
       const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
       const taskBoard = yield* TaskBoardService.TaskBoardService;
       const areaSync = yield* AreaSyncService.AreaSyncService;
-      const spawnApprovals = yield* SpawnApprovals;
       const blockCopies = yield* ThreadBlockCopyRepository;
-      yield* spawnApprovals.keepStatsIn(`${config.stateDir}/subagent-stats.json`);
       const hardwareWatch = yield* HardwareWatch.HardwareWatch;
       const systemCare = yield* SystemCare.SystemCare;
-      // Studio writes see only the request's workspace: its root and the projects inside it.
-      const studioWriteScope = (workspaceId: string | undefined) =>
-        Effect.gen(function* () {
-          const allProjects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
-          const aiosRoot = yield* taskBoard.aiosRoot(allProjects, workspaceId);
-          if (workspaceId !== undefined && aiosRoot === null) {
-            return yield* new SubagentEditError({ message: "That workspace is not available." });
-          }
-          const projects =
-            workspaceId === undefined
-              ? allProjects
-              : allProjects.filter(
-                  (project) => aiosRoot !== null && isPathInRoot(aiosRoot, project.workspaceRoot),
-                );
-          const appFreeModels = yield* serverSettings.getSettings.pipe(
-            Effect.map((settings) => settings.subagentFreeTierModels),
-            Effect.orElseSucceed(() => DEFAULT_SUBAGENT_FREE_TIER_MODELS),
-          );
-          return { aiosRoot, projects, appFreeModels };
-        });
-
       // Resolves a project and provider instance to one instruction file. A client sends a kind only.
       const withInstructionFile = Effect.fn("ws.withInstructionFile")(function* <A>(
         input: InstructionFileReadInput,
@@ -1596,27 +1368,7 @@ export const layerWsRpc = (
         });
       });
 
-      const withTaskBoardProject = <A, E, R>(
-        projectId: ProjectId,
-        use: (project: Project) => Effect.Effect<A, E, R>,
-      ) =>
-        Effect.gen(function* () {
-          const project = yield* projectService
-            .getById(projectId)
-            .pipe(
-              Effect.mapError(
-                (cause) => new TaskBoardReadError({ reason: "project_not_found", cause }),
-              ),
-            );
-          if (Option.isNone(project)) {
-            return yield* new TaskBoardReadError({ reason: "project_not_found", cause: projectId });
-          }
-          return yield* use(project.value);
-        });
-      const allTaskBoardProjects = projectService.snapshot.pipe(
-        Effect.map((snapshot) => snapshot.projects),
-        Effect.mapError((cause) => new TaskBoardReadError({ reason: "project_not_found", cause })),
-      );
+      const allTaskBoardProjects = readTaskBoardProjects(projectService);
       /** The workspace that holds `deals/`, found the same way as Marketing. */
       const contentRoot = (workspaceId: string | undefined) =>
         allTaskBoardProjects.pipe(
@@ -1641,39 +1393,9 @@ export const layerWsRpc = (
           }
           return yield* use(project.value);
         });
-      const images = yield* ImageService.ImageService;
-      const imageTextGeneration = yield* TextGeneration.TextGeneration;
       const localModels = yield* LocalModelsService.LocalModelsService;
       const restartPause = yield* RestartPauseService.RestartPauseService;
       const attachmentArchive = yield* AttachmentArchive.AttachmentArchive;
-      const subagentRuns = yield* SubagentRuns.SubagentRuns;
-      // The creator draft reads the AIOS model map, so a model it marks free needs no confirm.
-      const subagentDraft = yield* SubagentDraftLive.make({
-        cwd: config.cwd,
-        aiosTiers: studioWriteScope(undefined).pipe(
-          Effect.map(({ aiosRoot }) =>
-            aiosRoot === null ? null : readAiosModelTiersNear(`${aiosRoot}/.agents/subagents/x.md`),
-          ),
-          Effect.orElseSucceed(() => null),
-        ),
-      });
-      const withImagesProject = <A, E, R>(
-        projectId: ProjectId,
-        use: (project: Project) => Effect.Effect<A, E, R>,
-      ) =>
-        Effect.gen(function* () {
-          const project = yield* projectService
-            .getById(projectId)
-            .pipe(
-              Effect.mapError(
-                (cause) => new ImagesError({ reason: "project_not_found", detail: String(cause) }),
-              ),
-            );
-          if (Option.isNone(project)) {
-            return yield* new ImagesError({ reason: "project_not_found", detail: projectId });
-          }
-          return yield* use(project.value);
-        });
       const sweepDeps = {
         threadManagement,
         textGeneration: yield* TextGeneration.TextGeneration,
@@ -1681,51 +1403,8 @@ export const layerWsRpc = (
       };
       const threadSweep = makeThreadSweep(sweepDeps);
       const threadHandoff = makeThreadHandoff(sweepDeps);
-      const promptPrediction = yield* PromptPrediction.PromptPrediction;
-      const promptSuggestion = PromptSuggestion.make(
-        yield* TextGeneration.TextGeneration,
-        serverSettings,
-      );
-      const skillPick = SkillPick.make(yield* TextGeneration.TextGeneration, serverSettings, {
-        groqKey: voiceKeys.get,
-      });
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
-      const tradingImports = makeTradingImportWatch();
-      yield* Effect.addFinalizer(() => Effect.sync(tradingImports.close));
-      const crewFs = yield* FileSystem.FileSystem;
-      const crewPath = yield* Path.Path;
-      const crewScope = yield* Effect.scope;
-      // Crew sync runs its Git commands through the Git workflow service. Never a password prompt.
-      const crewSync = makeCrewRunner({
-        scope: crewScope,
-        provide: (effect) =>
-          effect.pipe(
-            Effect.provideService(FileSystem.FileSystem, crewFs),
-            Effect.provideService(Path.Path, crewPath),
-          ),
-        run: (cwd, args) =>
-          gitWorkflow
-            .runGit({
-              operation: "TradingCrewSync",
-              cwd,
-              args,
-              allowNonZeroExit: true,
-              timeoutMs: 60_000,
-              env: { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
-            })
-            .pipe(
-              Effect.map((result) => ({
-                exitCode: Number(result.exitCode),
-                stdout: result.stdout,
-                stderr: result.stderr,
-              })),
-              // A Git error reads as a failed command, so the sync reports it and carries on.
-              Effect.catch((cause) =>
-                Effect.succeed({ exitCode: 1, stdout: "", stderr: String(cause) }),
-              ),
-            ),
-      });
       const rpcClientIds = yield* Ref.make(new Set<RpcClientId>());
       yield* Effect.addFinalizer(() =>
         Ref.get(rpcClientIds).pipe(
@@ -1770,328 +1449,6 @@ export const layerWsRpc = (
           ? effect
           : Effect.fail(rpcAuthorizationError(requiredScope));
 
-      const acpRegistryProject = Effect.fn("ws.acpRegistry.project")(function* (
-        projectId: ProjectId,
-      ) {
-        const project = yield* projectService.getById(projectId).pipe(
-          Effect.mapError(
-            (cause) =>
-              new AcpRegistryOperationError({
-                reason: "project_not_found",
-                message: `Project ${projectId} is unavailable.`,
-                cause,
-              }),
-          ),
-        );
-        return yield* Option.match(project, {
-          onNone: () =>
-            Effect.fail(
-              new AcpRegistryOperationError({
-                reason: "project_not_found",
-                message: `Project ${projectId} was not found.`,
-              }),
-            ),
-          onSome: Effect.succeed,
-        });
-      });
-
-      const acpSessionManager = Effect.fn("ws.acpRegistry.sessionManager")(function* (
-        instanceId: ProviderInstanceId,
-      ) {
-        const instance = yield* providerInstances.getInstance(instanceId);
-        if (instance === undefined) {
-          return yield* new AcpRegistryOperationError({
-            reason: "instance_not_found",
-            message: `Provider instance ${instanceId} was not found.`,
-          });
-        }
-        if (instance.acpSessionManagement === undefined) {
-          return yield* new AcpRegistryOperationError({
-            reason: "session_list_unsupported",
-            message: `Provider instance ${instanceId} does not expose ACP session management.`,
-          });
-        }
-        return { instance, manager: instance.acpSessionManagement };
-      });
-
-      const importedAcpThreadId = (input: {
-        readonly driver: ProviderDriverKind;
-        readonly instanceId: ProviderInstanceId;
-        readonly sessionId: string;
-      }) =>
-        IdAllocator.deriveThreadFromProviderThread({
-          driver: input.driver,
-          providerInstanceId: input.instanceId,
-          nativeThreadId: input.sessionId,
-        });
-
-      const listAcpRegistrySessions = Effect.fn("ws.acpRegistry.listSessions")(function* (
-        input: AcpRegistryListSessionsInput,
-      ) {
-        const project = yield* acpRegistryProject(input.projectId);
-        const { instance, manager } = yield* acpSessionManager(input.instanceId);
-        const listed = yield* manager.listSessions({
-          cwd: project.workspaceRoot,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-        });
-        const sessions = yield* Effect.forEach(
-          listed.sessions,
-          (session) => {
-            const threadId = importedAcpThreadId({
-              driver: instance.driverKind,
-              instanceId: input.instanceId,
-              sessionId: session.sessionId,
-            });
-            return threadManagement.getThreadShell(threadId).pipe(
-              Effect.map((thread) => ({
-                ...session,
-                importedThreadId: thread === null ? null : threadId,
-              })),
-              Effect.mapError(
-                (cause) =>
-                  new AcpRegistryOperationError({
-                    reason: "session_import_failed",
-                    message: "Could not inspect existing imported ACP sessions.",
-                    cause,
-                  }),
-              ),
-            );
-          },
-          { concurrency: 16 },
-        );
-        return { ...listed, sessions };
-      });
-
-      const importAcpRegistrySession = Effect.fn("ws.acpRegistry.importSession")(function* (
-        input: AcpRegistryImportSessionInput,
-      ) {
-        return yield* acpRegistryRuntimeCoordinator.withSessionMutation(
-          Effect.gen(function* () {
-            yield* acpRegistryProject(input.projectId);
-            const { instance } = yield* acpSessionManager(input.instanceId);
-            const providerSnapshot = yield* instance.snapshot.getSnapshot;
-            if (
-              providerSnapshot.nativeSessions?.canLoad !== true &&
-              providerSnapshot.nativeSessions?.canResume !== true
-            ) {
-              return yield* new AcpRegistryOperationError({
-                reason: "session_resume_unsupported",
-                message: "The ACP agent cannot load or resume native sessions.",
-              });
-            }
-            const threadId = importedAcpThreadId({
-              driver: instance.driverKind,
-              instanceId: input.instanceId,
-              sessionId: input.sessionId,
-            });
-            const existing = yield* threadManagement.getThreadShell(threadId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new AcpRegistryOperationError({
-                    reason: "session_import_failed",
-                    message: "Could not inspect the imported ACP session mapping.",
-                    cause,
-                  }),
-              ),
-            );
-            if (existing !== null) return { threadId, imported: false } as const;
-
-            const provider = (yield* providerRegistry.getProviders).find(
-              (candidate) => candidate.instanceId === input.instanceId,
-            );
-            const model =
-              provider?.models.find((candidate) => candidate.isDefault)?.slug ??
-              provider?.models[0]?.slug ??
-              "default";
-            const commandId = CommandId.make(yield* crypto.randomUUIDv4().pipe(Effect.orDie));
-            const launched = yield* Effect.result(
-              startup.enqueueCommand(
-                threadLaunch.launch({
-                  commandId,
-                  threadId,
-                  projectId: input.projectId,
-                  title: input.title ?? "Imported ACP session",
-                  modelSelection: { instanceId: input.instanceId, model },
-                  runtimeMode: "approval-required",
-                  interactionMode: "default",
-                  workspaceStrategy: { type: "root" },
-                  importedNativeThread: {
-                    ref: {
-                      driver: instance.driverKind,
-                      nativeId: input.sessionId,
-                      strength: "strong",
-                    },
-                    metadata: {
-                      itemIdentityVersion: 2,
-                      ...(input.title === undefined ? {} : { title: input.title }),
-                      ...(input.updatedAt === undefined ? {} : { updatedAt: input.updatedAt }),
-                    },
-                  },
-                  createdBy: "user",
-                  creationSource: "web",
-                }),
-              ),
-            );
-            if (Result.isFailure(launched)) {
-              const racedImport = yield* threadManagement.getThreadShell(threadId).pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new AcpRegistryOperationError({
-                      reason: "session_import_failed",
-                      message: "Could not inspect the imported ACP session after launch failed.",
-                      cause,
-                    }),
-                ),
-              );
-              if (racedImport !== null) return { threadId, imported: false } as const;
-              return yield* new AcpRegistryOperationError({
-                reason: "session_import_failed",
-                message: "Could not create a chat for the ACP session. Try again.",
-                cause: launched.failure,
-              });
-            }
-            return { threadId, imported: true } as const;
-          }),
-        );
-      });
-
-      const deleteAcpRegistrySession = Effect.fn("ws.acpRegistry.deleteSession")(function* (
-        input: AcpRegistryDeleteSessionInput,
-      ) {
-        return yield* acpRegistryRuntimeCoordinator.withSessionMutation(
-          Effect.gen(function* () {
-            const project = yield* acpRegistryProject(input.projectId);
-            const { instance, manager } = yield* acpSessionManager(input.instanceId);
-            const snapshot = yield* instance.snapshot.getSnapshot;
-            if (snapshot.nativeSessions?.canDelete !== true) {
-              return yield* new AcpRegistryOperationError({
-                reason: "session_delete_unsupported",
-                message: "The ACP agent does not advertise session deletion.",
-              });
-            }
-            const threadId = importedAcpThreadId({
-              driver: instance.driverKind,
-              instanceId: input.instanceId,
-              sessionId: input.sessionId,
-            });
-            const importedThread = yield* threadManagement.getThreadShell(threadId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new AcpRegistryOperationError({
-                    reason: "session_delete_failed",
-                    message: "Could not inspect the imported ACP session mapping.",
-                    cause,
-                  }),
-              ),
-            );
-            if (importedThread !== null) {
-              return yield* new AcpRegistryOperationError({
-                reason: "session_delete_failed",
-                message:
-                  "Delete the imported Leonidas thread before deleting its native ACP session.",
-              });
-            }
-            yield* manager.deleteSession({
-              cwd: project.workspaceRoot,
-              sessionId: input.sessionId,
-            });
-            return { deleted: true } as const;
-          }),
-        );
-      });
-
-      const listAcpRegistryProviders = Effect.fn("ws.acpRegistry.listProviders")(function* (
-        input: AcpRegistryListProvidersInput,
-      ) {
-        const project = yield* acpRegistryProject(input.projectId);
-        const { instance, manager } = yield* acpSessionManager(input.instanceId);
-        const snapshot = yield* instance.snapshot.getSnapshot;
-        if (snapshot.configurableProviders !== true) {
-          return yield* new AcpRegistryOperationError({
-            reason: "providers_unsupported",
-            message: "The ACP agent does not advertise provider configuration.",
-          });
-        }
-        return yield* manager.listProviders(project.workspaceRoot);
-      });
-
-      const setAcpRegistryProvider = Effect.fn("ws.acpRegistry.setProvider")(function* (
-        input: AcpRegistrySetProviderInput,
-      ) {
-        const project = yield* acpRegistryProject(input.projectId);
-        const { manager } = yield* acpSessionManager(input.instanceId);
-        if (input.headers !== undefined && Object.keys(input.headers).length > 32) {
-          return yield* new AcpRegistryOperationError({
-            reason: "provider_configuration_failed",
-            message: "ACP provider configuration accepts at most 32 headers.",
-          });
-        }
-        const listed = yield* manager.listProviders(project.workspaceRoot);
-        const provider = listed.providers.find(
-          (candidate) => candidate.providerId === input.providerId,
-        );
-        if (provider === undefined || !provider.supported.includes(input.apiType)) {
-          return yield* new AcpRegistryOperationError({
-            reason: "provider_configuration_failed",
-            message: `Provider ${input.providerId} does not support ${input.apiType}.`,
-          });
-        }
-        yield* providerSessionManager.closeInstance(input.instanceId).pipe(
-          Effect.mapError(
-            (cause) =>
-              new AcpRegistryOperationError({
-                reason: "provider_configuration_failed",
-                message: "Could not stop live sessions before updating the ACP provider.",
-                cause,
-              }),
-          ),
-        );
-        yield* manager.setProvider({
-          cwd: project.workspaceRoot,
-          providerId: input.providerId,
-          apiType: input.apiType,
-          baseUrl: input.baseUrl,
-          ...(input.headers === undefined ? {} : { headers: input.headers }),
-        });
-        yield* providerRegistry.refreshInstance(input.instanceId);
-        return { configured: true } as const;
-      });
-
-      const disableAcpRegistryProvider = Effect.fn("ws.acpRegistry.disableProvider")(function* (
-        input: AcpRegistryDisableProviderInput,
-      ) {
-        const project = yield* acpRegistryProject(input.projectId);
-        const { manager } = yield* acpSessionManager(input.instanceId);
-        const listed = yield* manager.listProviders(project.workspaceRoot);
-        const provider = listed.providers.find(
-          (candidate) => candidate.providerId === input.providerId,
-        );
-        if (provider === undefined || provider.required) {
-          return yield* new AcpRegistryOperationError({
-            reason: "provider_configuration_failed",
-            message:
-              provider === undefined
-                ? `Provider ${input.providerId} was not advertised by the ACP agent.`
-                : `Provider ${input.providerId} is required and cannot be disabled.`,
-          });
-        }
-        yield* providerSessionManager.closeInstance(input.instanceId).pipe(
-          Effect.mapError(
-            (cause) =>
-              new AcpRegistryOperationError({
-                reason: "provider_configuration_failed",
-                message: "Could not stop live sessions before disabling the ACP provider.",
-                cause,
-              }),
-          ),
-        );
-        yield* manager.disableProvider({
-          cwd: project.workspaceRoot,
-          providerId: input.providerId,
-        });
-        yield* providerRegistry.refreshInstance(input.instanceId);
-        return { disabled: true } as const;
-      });
       const loadAuthAccessSnapshot = () =>
         Effect.all({
           pairingLinks: serverAuth.listPairingLinks(),
@@ -2190,9 +1547,7 @@ export const layerWsRpc = (
       });
 
       const refreshGitStatus = (cwd: string) =>
-        vcsStatusBroadcaster
-          .refreshStatus(cwd)
-          .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
+        VcsStatusBroadcaster.refreshStatusInBackground(vcsStatusBroadcaster, cwd);
 
       const getOrchestrationV2ArchivedShellSnapshot = Effect.gen(function* () {
         const { threads, projects, snapshotSequence } = yield* loadShellSnapshotParts({
@@ -2258,14 +1613,14 @@ export const layerWsRpc = (
         return Stream.concat(rpcInitialItems([{ kind: "snapshot" as const, snapshot }]), live);
       });
 
-      const mutateProject = Effect.fn("ws.projects.mutate")(function* (mutation: ProjectMutation) {
-        const result = yield* projectMutationOperation(projectService, mutation);
-        if (mutation.type === "project.delete")
-          yield* projectCloneTracker.discard(mutation.projectId);
-        return result;
-      });
-
       const handlers: WsRpcHandlers = {
+        ...(yield* makeMailRpcHandlers),
+        ...(yield* makeTaskBoardRpcHandlers),
+        ...(yield* makeProjectRpcHandlers),
+        ...(yield* makeImageRpcHandlers),
+        ...(yield* makeTradingRpcHandlers),
+        ...(yield* makeSubagentRpcHandlers),
+        ...(yield* makeAcpRegistryRpcHandlers),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -2595,105 +1950,6 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.serverProbe]: (_input) => Effect.succeed({}),
         [WS_METHODS.serverGetConfig]: (_input) => loadServerConfig({ usageLimitsCommand: false }),
-        [WS_METHODS.serverSearchAcpRegistry]: (input) =>
-          acpRegistryCatalog
-            .search(input)
-            .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError)),
-        [WS_METHODS.serverPrepareAcpRegistryAgent]: (input) =>
-          Effect.annotateCurrentSpan({ "acp_registry.agent_id": input.agentId }).pipe(
-            Effect.andThen(
-              acpRegistryCatalog
-                .prepare(input)
-                .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError)),
-            ),
-          ),
-        [WS_METHODS.serverUninstallAcpRegistryManagedBinary]: (input) =>
-          Effect.annotateCurrentSpan({ "acp_registry.agent_id": input.agentId }).pipe(
-            Effect.andThen(
-              acpRegistryCatalog
-                .uninstallManagedBinary(input)
-                .pipe(Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError)),
-            ),
-          ),
-        [WS_METHODS.serverAcceptAcpRegistryUrlAuth]: (input) =>
-          Effect.annotateCurrentSpan({ "provider.instance_id": input.instanceId }).pipe(
-            Effect.andThen(
-              acpRegistryRuntimeCoordinator
-                .acceptUrlAuthentication(input)
-                .pipe(Effect.map((accepted) => ({ accepted }))),
-            ),
-          ),
-        [WS_METHODS.serverListAcpRegistrySessions]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(listAcpRegistrySessions(input))),
-        [WS_METHODS.serverImportAcpRegistrySession]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(importAcpRegistrySession(input))),
-        [WS_METHODS.serverDeleteAcpRegistrySession]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(deleteAcpRegistrySession(input))),
-        [WS_METHODS.serverListAcpRegistryProviders]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(listAcpRegistryProviders(input))),
-        [WS_METHODS.serverSetAcpRegistryProvider]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(setAcpRegistryProvider(input))),
-        [WS_METHODS.serverDisableAcpRegistryProvider]: (input) =>
-          Effect.annotateCurrentSpan({
-            "provider.instance_id": input.instanceId,
-            "project.id": input.projectId,
-          }).pipe(Effect.andThen(disableAcpRegistryProvider(input))),
-        [WS_METHODS.serverLogoutAcpRegistry]: (input) =>
-          Effect.annotateCurrentSpan({ "provider.instance_id": input.instanceId }).pipe(
-            Effect.andThen(
-              Effect.gen(function* () {
-                const { instance, manager } = yield* acpSessionManager(input.instanceId);
-                const snapshot = yield* instance.snapshot.getSnapshot;
-                if (snapshot.auth.canLogout !== true) {
-                  return yield* new AcpRegistryOperationError({
-                    reason: "logout_unsupported",
-                    message: "The ACP agent does not advertise logout.",
-                  });
-                }
-                if (instance.auth) {
-                  yield* providerAuth.logout(input).pipe(
-                    Effect.mapError(
-                      (cause) =>
-                        new AcpRegistryOperationError({
-                          reason: "logout_failed",
-                          message: "Could not sign out of the ACP agent.",
-                          cause,
-                        }),
-                    ),
-                  );
-                } else {
-                  yield* providerSessionManager.closeInstance(input.instanceId).pipe(
-                    Effect.mapError(
-                      (cause) =>
-                        new AcpRegistryOperationError({
-                          reason: "logout_failed",
-                          message: "Could not stop live sessions before ACP logout.",
-                          cause,
-                        }),
-                    ),
-                  );
-                  yield* manager.logout(config.cwd);
-                }
-                yield* providerRegistry.refreshInstance(input.instanceId);
-                return { loggedOut: true } as const;
-              }),
-            ),
-          ),
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
@@ -3131,79 +2387,10 @@ export const layerWsRpc = (
           sourceControlRepositories.lookupRepository(input),
         [WS_METHODS.sourceControlCloneRepository]: (input) =>
           sourceControlRepositories.cloneRepository(input),
-        [WS_METHODS.projectCloneStart]: (input) =>
-          projectCloneTracker.start(input, {
-            createProject: (project) =>
-              projectService
-                .create({
-                  commandId: CommandId.make(`project-clone-create:${project.projectId}`),
-                  projectId: project.projectId,
-                  title: project.title,
-                  workspaceRoot: project.workspaceRoot,
-                  createWorkspaceRootIfMissing: true,
-                })
-                .pipe(
-                  Effect.asVoid,
-                  Effect.mapError(
-                    (cause) =>
-                      new OrchestrationDispatchCommandError({
-                        message: "Failed to create clone project.",
-                        cause,
-                      }),
-                  ),
-                ),
-            onCloned: (project) =>
-              repositoryIdentityResolver.resolve(project.workspaceRoot, { refresh: true }).pipe(
-                Effect.andThen(
-                  projectService.update({
-                    commandId: CommandId.make(`project-clone-done:${project.projectId}`),
-                    projectId: project.projectId,
-                  }),
-                ),
-                Effect.andThen(refreshGitStatus(project.workspaceRoot)),
-                // The folder was empty when the project was created, so the cached
-                // enrichment says "no repository" and clients cannot group it yet.
-                Effect.andThen(projectEnrichment.invalidate([project.workspaceRoot])),
-                Effect.andThen(projectEnrichment.request(project.workspaceRoot)),
-                Effect.ignoreCause({ log: true }),
-              ),
-          }),
-        [WS_METHODS.projectsEnsureScratch]: () =>
-          managedFolders.ensureScratchProject.pipe(
-            Effect.mapError(
-              (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
-            ),
-          ),
-        [WS_METHODS.projectsCreateNew]: (input) =>
-          managedFolders
-            .createNamedProject(input)
-            .pipe(
-              Effect.mapError(
-                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
-              ),
-            ),
-        [WS_METHODS.projectCloneCancel]: (input) =>
-          projectCloneTracker.cancel(input.projectId).pipe(Effect.map((applied) => ({ applied }))),
-        [WS_METHODS.projectCloneRetry]: (input) =>
-          projectCloneTracker.retry(input.projectId).pipe(Effect.map((applied) => ({ applied }))),
-        [WS_METHODS.subscribeProjectClones]: () => projectCloneTracker.stream,
         [WS_METHODS.sourceControlPublishRepository]: (input) =>
           sourceControlRepositories.publishRepository(input).pipe(
             Effect.tap(() => repositoryIdentityResolver.resolve(input.cwd, { refresh: true })),
             Effect.tap(() => refreshGitStatus(input.cwd)),
-          ),
-        [WS_METHODS.projectsSearchEntries]: (input) =>
-          workspaceEntries.search(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectSearchEntriesError({
-                  cwd: input.cwd,
-                  queryLength: input.query.length,
-                  limit: input.limit,
-                  ...projectEntriesFailureContext(cause),
-                  cause,
-                }),
-            ),
           ),
         [WS_METHODS.replyStylesList]: (input) =>
           listReplyStyles(input.cwd).pipe(
@@ -3220,131 +2407,9 @@ export const layerWsRpc = (
             await writeInstructionFile(target, input.contents);
             return { fileName: target.fileName };
           }),
-        [WS_METHODS.projectsSearchContents]: (input) =>
-          workspaceEntries.searchContents(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectSearchContentsError({
-                  cwd: input.cwd,
-                  queryLength: input.query.length,
-                  limit: input.limit,
-                  ...projectEntriesFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.projectsListEntries]: (input) =>
-          workspaceEntries.list(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectListEntriesError({
-                  ...input,
-                  ...projectEntriesFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.projectsListIgnoredFiles]: (input) =>
-          workspaceEntries.listIgnoredFiles(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectListEntriesError({
-                  ...input,
-                  ...projectEntriesFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.taskBoardList]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.list(project)),
-        [WS_METHODS.taskBoardCreate]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.create(project, input)),
-        [WS_METHODS.taskBoardClaim]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.claim(project, input)),
-        [WS_METHODS.taskBoardRelease]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.release(project, input)),
-        [WS_METHODS.taskBoardComplete]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.complete(project, input)),
-        [WS_METHODS.taskBoardUpdate]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.update(project, input)),
-        [WS_METHODS.taskBoardSubscribeCompletions]: () => taskBoard.completions,
-        [WS_METHODS.subagentsSubscribeSpawnApprovals]: () => spawnApprovals.pending,
         [WS_METHODS.threadsSubscribeBlockCopies]: (input) => blockCopies.subscribe(input.threadId),
         [WS_METHODS.threadsRecordBlockCopy]: (input) =>
           blockCopies.record(input).pipe(Effect.as({})),
-        [WS_METHODS.subagentsRespondSpawnApproval]: (input) =>
-          spawnApprovals.respond(input).pipe(
-            Effect.tap(({ approval, hadWaiter }) =>
-              hadWaiter
-                ? Effect.void
-                : wakeThreadAfterLateSpawnApproval({
-                    threadManagement,
-                    approval,
-                    decision: input.decision,
-                  }),
-            ),
-            Effect.as({}),
-          ),
-        [WS_METHODS.subagentsList]: (input) =>
-          Effect.gen(function* () {
-            const allProjects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
-            const aiosRoot = yield* taskBoard.aiosRoot(allProjects, input.workspaceId);
-            // A scoped request sees only the projects inside its own workspace (ADR-0080).
-            const projects = subagentWorkspaceProjects(allProjects, aiosRoot, input.workspaceId);
-            const appFreeModels = yield* serverSettings.getSettings.pipe(
-              Effect.map((settings) => settings.subagentFreeTierModels),
-              Effect.orElseSucceed(() => DEFAULT_SUBAGENT_FREE_TIER_MODELS),
-            );
-            const entries = yield* Effect.sync(() =>
-              listSubagents({ sources: subagentSources({ aiosRoot, projects }), appFreeModels }),
-            );
-            return { aiosRoot, entries, stats: yield* spawnApprovals.stats };
-          }),
-        [WS_METHODS.subagentsUpdate]: (input) =>
-          Effect.gen(function* () {
-            const scope = yield* studioWriteScope(input.workspaceId);
-            return yield* Effect.try({
-              try: () => updateStudioSubagent(scope, input),
-              catch: (error) =>
-                new SubagentEditError({
-                  message: error instanceof Error ? error.message : String(error),
-                }),
-            });
-          }),
-        [WS_METHODS.subagentsCreate]: (input) =>
-          Effect.gen(function* () {
-            const scope = yield* studioWriteScope(input.workspaceId);
-            return yield* Effect.try({
-              try: () => createStudioSubagent(scope, input),
-              catch: (error) =>
-                new SubagentEditError({
-                  message: error instanceof Error ? error.message : String(error),
-                }),
-            });
-          }),
-        [WS_METHODS.subagentsDelete]: (input) =>
-          Effect.gen(function* () {
-            const scope = yield* studioWriteScope(input.workspaceId);
-            return yield* Effect.try({
-              try: () => deleteStudioSubagent(scope, input),
-              catch: (error) =>
-                new SubagentEditError({
-                  message: error instanceof Error ? error.message : String(error),
-                }),
-            });
-          }),
-        [WS_METHODS.subagentsDraft]: (input) => subagentDraft(input),
-        [WS_METHODS.subagentsDuplicate]: (input) =>
-          Effect.gen(function* () {
-            const scope = yield* studioWriteScope(input.workspaceId);
-            return yield* Effect.try({
-              try: () => duplicateStudioSubagent(scope, input),
-              catch: (error) =>
-                new SubagentEditError({
-                  message: error instanceof Error ? error.message : String(error),
-                }),
-            });
-          }),
         [WS_METHODS.eventsSubscribe]: (input) =>
           feedStream(
             allTaskBoardProjects.pipe(
@@ -3407,104 +2472,12 @@ export const layerWsRpc = (
         [WS_METHODS.contentCreateDeal]: (input) =>
           ContentRpc.createDeal(contentRoot(input.workspaceId), input),
         // Each change made through this server pushes a fresh list; no polling.
-        [WS_METHODS.focusSubscribe]: (input) =>
-          taskBoard.focusChanges.pipe(
-            Stream.mapEffect(() =>
-              projectService.snapshot.pipe(
-                Effect.map((snapshot) => snapshot.projects),
-                Effect.orElseSucceed(() => []),
-                Effect.flatMap((projects) => taskBoard.focus(projects, input)),
-              ),
-            ),
-          ),
-        [WS_METHODS.focusUpdate]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.focusUpdate(input, projects)),
-          ),
-        [WS_METHODS.focusAttachment]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.focusAttachment(input, projects)),
-          ),
         [WS_METHODS.devPreviewStatus]: (input) =>
           withDevPreviewProject(input.projectId, devPreview.status),
         [WS_METHODS.devPreviewStart]: (input) =>
           withDevPreviewProject(input.projectId, devPreview.start),
         [WS_METHODS.devPreviewStop]: (input) =>
           withDevPreviewProject(input.projectId, devPreview.stop),
-        [WS_METHODS.imagesSubscribe]: (input) =>
-          Stream.unwrap(
-            withImagesProject(input.projectId, (project) =>
-              Effect.succeed(images.subscribe(project)),
-            ),
-          ),
-        [WS_METHODS.imagesGenerate]: (input) =>
-          withImagesProject(input.projectId, (project) => images.generate(project, input)),
-        [WS_METHODS.imagesImportReference]: (input) =>
-          withImagesProject(input.projectId, (project) => images.importReference(project, input)),
-        [WS_METHODS.imagesDelete]: (input) =>
-          withImagesProject(input.projectId, (project) => images.remove(project, input)),
-        [WS_METHODS.imagesSetRetention]: (input) => images.setRetention(input),
-        [WS_METHODS.imagesGetAgentApproval]: () => images.agentApproval(),
-        [WS_METHODS.imagesSetAgentApproval]: (input) => images.setAgentApproval(input),
-        [WS_METHODS.imagesSetCloud]: (input) => images.setCloud(input),
-        [WS_METHODS.imagesImprovePrompt]: (input) =>
-          withImagesProject(input.projectId, () =>
-            Effect.gen(function* () {
-              const settings = yield* serverSettings.getSettings.pipe(
-                Effect.mapError(
-                  () =>
-                    new ImagesError({
-                      reason: "invalid_input",
-                      detail: "Could not read the selected AI account.",
-                    }),
-                ),
-              );
-              const fileSystem = yield* FileSystem.FileSystem;
-              const cwd = yield* fileSystem
-                .makeTempDirectoryScoped({ prefix: "leonidas-image-prompt-" })
-                .pipe(
-                  Effect.mapError(
-                    () =>
-                      new ImagesError({
-                        reason: "storage",
-                        detail: "Could not prepare prompt improvement.",
-                      }),
-                  ),
-                );
-              if (!imageTextGeneration.improveImagePrompt)
-                return yield* new ImagesError({
-                  reason: "invalid_input",
-                  detail: "Choose an AI account in Settings to improve prompts.",
-                });
-              return yield* imageTextGeneration
-                .improveImagePrompt({
-                  cwd,
-                  prompt: input.prompt,
-                  modelSelection: settings.textGenerationModelSelection,
-                })
-                .pipe(
-                  Effect.timeout("60 seconds"),
-                  Effect.mapError(
-                    () =>
-                      new ImagesError({
-                        reason: "invalid_input",
-                        detail:
-                          "Could not improve the prompt. Check your AI account in Settings and try again.",
-                      }),
-                  ),
-                );
-            }).pipe(Effect.scoped),
-          ),
-        [WS_METHODS.imagesCancel]: (input) => images.cancel(input),
-        [WS_METHODS.imagesKeep]: (input) =>
-          withImagesProject(input.projectId, (project) => images.keep(project, input)),
-        [WS_METHODS.imagesRetry]: (input) =>
-          withImagesProject(input.projectId, (project) => images.retry(project, input)),
-        [WS_METHODS.imagesSetBaseUrl]: (input) => images.setBaseUrl(input),
-        [WS_METHODS.imagesSetup]: (input) =>
-          images
-            .setup(input)
-            .pipe(Effect.provideService(HardwareWatch.HardwareWatch, hardwareWatch)),
         [WS_METHODS.localModelsSubscribe]: () => localModels.subscribe,
         [WS_METHODS.localModelsPull]: (input) => localModels.pull(input),
         [WS_METHODS.localModelsCancelPull]: (input) => localModels.cancelPull(input),
@@ -3519,234 +2492,6 @@ export const layerWsRpc = (
         [WS_METHODS.localModelsDelete]: (input) => localModels.remove(input),
         [WS_METHODS.filesList]: (input) => attachmentArchive.list(input),
         [WS_METHODS.filesDelete]: (input) => attachmentArchive.remove(input),
-        [WS_METHODS.subagentRunsList]: (input) => subagentRuns.list(input, usage.rateFor),
-        [WS_METHODS.subagentRunsThreadCosts]: (input) =>
-          subagentRuns.threadCosts(input, usage.rateFor),
-        [WS_METHODS.taskBoardWorkspace]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.workspace(projects, input.workspaceId)),
-            Effect.map((snapshot) =>
-              input.threadId === undefined && input.projectId === undefined
-                ? snapshot
-                : {
-                    member: snapshot.member,
-                    aiosRoot: snapshot.aiosRoot,
-                    aiosConnected: snapshot.aiosConnected,
-                    checkedAt: snapshot.checkedAt,
-                    ...(input.projectId === undefined
-                      ? { projects: [], tasks: snapshot.tasks }
-                      : onlyProjectCards(snapshot, input.projectId)),
-                  },
-            ),
-            Effect.map((snapshot) =>
-              input.threadId === undefined
-                ? snapshot
-                : { ...snapshot, tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId) },
-            ),
-            // Last, so the version names exactly what this request's filters leave.
-            Effect.map((snapshot) => versionWorkspaceReply(input, snapshot)),
-          ),
-        [WS_METHODS.taskBoardCardUpdate]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.cardUpdate(input, projects)),
-          ),
-        [WS_METHODS.taskBoardDailyReview]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => readDailyReview(taskBoard, input, projects)),
-          ),
-        [WS_METHODS.taskBoardProofReopen]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => reopenProofClose(taskBoard, input, projects)),
-          ),
-        [WS_METHODS.taskBoardRequestAnswer]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.requestAnswer(input, projects)),
-          ),
-        [WS_METHODS.taskBoardApplyChangeSet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.applyChangeSet(input, projects)),
-          ),
-        [WS_METHODS.taskBoardCapSet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.capSet(projects, input)),
-          ),
-        [WS_METHODS.taskBoardViews]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.viewsList(projects, input)),
-          ),
-        [WS_METHODS.taskBoardProperties]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.propertiesList(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.taskBoardPropertySet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.propertySet(projects, input)),
-          ),
-        [WS_METHODS.taskBoardViewsSet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.viewsSet(projects, input)),
-          ),
-        [WS_METHODS.aiosLimits]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosLimits(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.aiosLimitSet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosLimitSet(projects, input)),
-          ),
-        [WS_METHODS.voiceLimitGet]: () => taskBoard.voiceLimitGet(),
-        [WS_METHODS.voiceLimitSet]: (input) => taskBoard.voiceLimitSet(input.seconds),
-        [WS_METHODS.taskBoardCardCreate]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.cardCreate(input, projects)),
-          ),
-        [WS_METHODS.inboxDrop]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.inboxDrop(input, projects)),
-          ),
-        [WS_METHODS.inboxUndo]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.inboxUndo(input, projects)),
-          ),
-        [WS_METHODS.taskBoardHomeWeather]: (input) =>
-          Effect.promise(() => homeWeather(input.place)),
-        [WS_METHODS.taskBoardHomeNews]: () => Effect.promise(() => homeNews()),
-        [WS_METHODS.tradingImports]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => listTradingImports(root, tradingImports)),
-          ),
-        [WS_METHODS.tradingImport]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) =>
-              importTradingExport(root, input, tradingImports).pipe(
-                Effect.tap(() => (root === null ? Effect.void : crewSync.poke(root))),
-              ),
-            ),
-          ),
-        [WS_METHODS.tradingPackConsent]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(requireTradingRoot),
-            Effect.flatMap((root) =>
-              savePackConsent(root, { allow: input.allow, sha256: input.sha256 }),
-            ),
-          ),
-        [WS_METHODS.tradingState]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(readTradingState),
-          ),
-        [WS_METHODS.tradingAppend]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) =>
-              appendTradingEvents(root, input.events).pipe(
-                Effect.tap(() => (root === null ? Effect.void : crewSync.poke(root))),
-              ),
-            ),
-          ),
-        [WS_METHODS.tradingSettingsSave]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(requireTradingRoot),
-            Effect.flatMap((root) =>
-              saveTradingSettings(root, {
-                monthlyFeeCap: input.monthlyFeeCap,
-                traderName: input.traderName,
-                share: input.share,
-                crewSync: input.crewSync,
-              }).pipe(Effect.tap(() => crewSync.poke(root))),
-            ),
-          ),
-        [WS_METHODS.tradingCrew]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(requireTradingRoot),
-            Effect.tap((root) => crewSync.watch(root)),
-            Effect.flatMap(crewResult),
-          ),
-        [WS_METHODS.tradingCrewSync]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(requireTradingRoot),
-            Effect.flatMap(crewSync.syncNow),
-          ),
-        [WS_METHODS.tradingTradeAdd]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => addManualTrade(root, input)),
-          ),
-        [WS_METHODS.tradingDayRead]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => readDayNote(root, input)),
-          ),
-        [WS_METHODS.tradingDaySave]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => saveDayNote(root, input)),
-          ),
-        [WS_METHODS.tradingScreenshotSave]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => saveScreenshot(root, input)),
-          ),
-        [WS_METHODS.tradingScreenshotRead]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => readScreenshot(root, input)),
-          ),
-        [WS_METHODS.tradingRiskRules]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(readTradingRiskRules),
-          ),
-        [WS_METHODS.tradingLibraryIndex]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(readLibraryIndex),
-          ),
-        [WS_METHODS.tradingLibraryPage]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => readLibraryPage(root, input)),
-          ),
-        [WS_METHODS.tradingLibrarySearch]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => searchLibrary(root, input)),
-          ),
-        [WS_METHODS.tradingResourceSave]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((root) => saveResource(root, input)),
-          ),
-        [WS_METHODS.tradingResourceList]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap(listResources),
-          ),
         [WS_METHODS.releaseStatusRuns]: () => Effect.promise(() => readReleaseStatus()),
         [WS_METHODS.gameModeStatus]: () => Effect.promise(() => readGameModeStatus()),
         [WS_METHODS.gameModeRun]: (input) => Effect.promise(() => runGameModeAction(input.action)),
@@ -3758,24 +2503,6 @@ export const layerWsRpc = (
         [WS_METHODS.calendarGoogleSetClient]: (input) => calendar.googleSetClient(input),
         [WS_METHODS.calendarGoogleConnect]: () => calendar.googleConnect,
         [WS_METHODS.calendarGoogleSelect]: (input) => calendar.googleSelect(input.calendars),
-        [WS_METHODS.mailMailboxes]: () => mail.mailboxes,
-        [WS_METHODS.mailList]: (input) => mail.list(input),
-        [WS_METHODS.mailThread]: (input) => mail.thread(input),
-        [WS_METHODS.mailGoogleConnect]: () => mail.googleConnect,
-        [WS_METHODS.mailCreateDraft]: (input) => mail.createDraft(input),
-        [WS_METHODS.mailDiscardDraft]: (input) => mail.discardDraft(input),
-        [WS_METHODS.mailSetAgentAccess]: (input) => mail.setAgentAccess(input),
-        [WS_METHODS.mailRemoveMailbox]: (input) => mail.removeMailbox(input),
-        [WS_METHODS.mailLabels]: (input) => mail.labels(input),
-        [WS_METHODS.mailChange]: (input) => mail.change(input),
-        [WS_METHODS.mailSend]: (input) => mail.send(input),
-        [WS_METHODS.mailCreateLabel]: (input) => mail.createLabel(input),
-        [WS_METHODS.mailCreateFilter]: (input) => mail.createFilter(input),
-        [WS_METHODS.mailOriginal]: (input) => mail.original(input),
-        [WS_METHODS.mailAttachment]: (input) => mail.attachment(input),
-        [WS_METHODS.mailContacts]: (input) => mail.contacts(input),
-        [WS_METHODS.mailAccountSettings]: (input) => mail.accountSettings(input),
-        [WS_METHODS.mailSaveAccountSettings]: (input) => mail.saveAccountSettings(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;
@@ -3846,85 +2573,13 @@ export const layerWsRpc = (
               }),
             );
           }),
-        [WS_METHODS.taskBoardHome]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.home(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.taskBoardHomePriorityToggle]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.homePriorityToggle(input, projects)),
-          ),
-        [WS_METHODS.aiosFolderList]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.folderList(projects, input)),
-          ),
-        [WS_METHODS.aiosUsageShape]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.flatMap((projects) => taskBoard.usageShape(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.aiosDirection]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.direction(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.workspacePackWidgets]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.flatMap((projects) =>
-              taskBoard.workspacePackWidgets(projects, input.workspaceId),
-            ),
-          ),
-        [WS_METHODS.workspacePackOrg]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.flatMap((projects) => taskBoard.workspacePackOrg(projects, input.workspaceId)),
-          ),
-        [WS_METHODS.workspacePackOrgChange]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.flatMap((projects) => taskBoard.workspacePackOrgChange(projects, input)),
-          ),
-        [WS_METHODS.workspacePackOrgDecide]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.flatMap((projects) => taskBoard.workspacePackOrgDecide(projects, input)),
-          ),
-        [WS_METHODS.aiosWorkspacesList]: () =>
-          allTaskBoardProjects.pipe(Effect.flatMap(taskBoard.workspaces)),
-        [WS_METHODS.aiosWorkspacesInit]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.workspaceInit(input, projects)),
-          ),
-        [WS_METHODS.aiosProjectsScaffold]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.projectScaffold(input, projects)),
-          ),
-        [WS_METHODS.aiosWorkspaceHiddenProjectsSet]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.hiddenProjectsSet(projects, input)),
-          ),
         [WS_METHODS.teachStatusSync]: (input) => syncTeachStatus(input),
-        [WS_METHODS.aiosWorkspacePicturesList]: () => WorkspacePictures.listWorkspacePictures(),
-        [WS_METHODS.aiosWorkspacePictureSet]: (input) =>
-          WorkspacePictures.setWorkspacePicture(input),
-        [WS_METHODS.aiosWorkspacePictureRemove]: (input) =>
-          WorkspacePictures.removeWorkspacePicture(input),
         [WS_METHODS.areaSyncJoin]: (input) =>
           allTaskBoardProjects.pipe(Effect.flatMap((projects) => areaSync.join(projects, input))),
         [WS_METHODS.areaSyncSync]: (input) =>
           allTaskBoardProjects.pipe(Effect.flatMap((projects) => areaSync.sync(projects, input))),
         [WS_METHODS.areaSyncStatus]: (input) =>
           allTaskBoardProjects.pipe(Effect.flatMap((projects) => areaSync.status(projects, input))),
-        [WS_METHODS.taskBoardAiosDetect]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosDetect(input, projects)),
-          ),
-        [WS_METHODS.taskBoardAiosConfirm]: (input) =>
-          allTaskBoardProjects.pipe(
-            Effect.flatMap((projects) => taskBoard.aiosConfirm(input, projects)),
-          ),
-        [WS_METHODS.taskBoardShare]: (input) =>
-          withTaskBoardProject(input.projectId, (project) => taskBoard.share(project, input)),
         [WS_METHODS.hardwareGetInventory]: (input) =>
           hardwareWatch.inventory(input.refresh === true),
         [WS_METHODS.hardwareGetHistory]: (input) => hardwareWatch.history(input.range),
@@ -3936,127 +2591,6 @@ export const layerWsRpc = (
         [WS_METHODS.hardwareSetDeepSensors]: (input) => hardwareWatch.setDeepSensors(input.enabled),
         [WS_METHODS.hardwarePrepareAgent]: (input) => systemCare.prepareAgent(input),
         [WS_METHODS.hardwareGetStatus]: (_input) => systemCare.status,
-        [WS_METHODS.projectsPromptCandidates]: (input) => promptPrediction.candidates(input.cwd),
-        [WS_METHODS.projectsPredictPrompt]: (input) => promptSuggestion.predict(input),
-        [WS_METHODS.projectsPickSkills]: (input) => skillPick.pick(input),
-        [WS_METHODS.projectsCancelPromptPrediction]: (input) =>
-          promptSuggestion.cancel(input.sessionId),
-        [WS_METHODS.projectsReadSkill]: Effect.fn("ws.projects.readSkill")(function* (input) {
-          const { skill } = input;
-          const empty = { text: null, library: null, needs: [], missing: {} };
-          // Only a listed skill, under a known root, may be read; anything else gets an empty page.
-          const providers = yield* providerRegistry.getProviders;
-          const listed = providers.flatMap((provider) => [
-            ...provider.skills,
-            ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
-          ]);
-          if (skill && !isListedSkillFile(skill.path, listed)) return empty;
-          const projects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
-          const { workspaces } = yield* taskBoard.workspaces(projects);
-          const roots = [
-            ...projects.map((project) => project.workspaceRoot),
-            ...workspaces.map((workspace) => workspace.root),
-          ];
-          if (!isSkillRoot(input.cwd, roots, listed)) return empty;
-          const detail = yield* Effect.tryPromise(() => readSkillDetail(input.cwd, skill)).pipe(
-            Effect.orElseSucceed(() => ({ text: null, library: null, needs: [], missing: {} })),
-          );
-          const sourceDir = yield* coreSkillsDir;
-          if (sourceDir === null) return detail;
-          if (skill) {
-            const update = yield* readCoreSkillUpdate({ sourceDir, skillFile: skill.path }).pipe(
-              Effect.orElseSucceed(() => null),
-            );
-            return {
-              ...detail,
-              core: update
-                ? { kind: update.kind, text: update.coreText, hash: update.coreHash }
-                : null,
-            };
-          }
-          const named = new Map(listed.map((entry) => [entry.path, entry.name] as const));
-          const found = yield* Effect.forEach(
-            [...named],
-            ([skillFile, name]) =>
-              readCoreSkillUpdate({ sourceDir, skillFile }).pipe(
-                Effect.map((update) =>
-                  update?.kind === "update" ? ([name, update.coreHash] as const) : null,
-                ),
-                Effect.orElseSucceed(() => null),
-              ),
-            { concurrency: 8 },
-          );
-          return {
-            ...detail,
-            updates: Object.fromEntries(found.filter((entry) => entry !== null)),
-          };
-        }),
-        [WS_METHODS.projectsTakeCoreSkill]: Effect.fn("ws.projects.takeCoreSkill")(
-          function* (input) {
-            const providers = yield* providerRegistry.getProviders;
-            const listed = providers.flatMap((provider) => [
-              ...provider.skills,
-              ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
-            ]);
-            const sourceDir = yield* coreSkillsDir;
-            if (sourceDir === null || !isListedSkillFile(input.skill.path, listed)) {
-              return yield* new InstructionFileError({ message: "This skill cannot be updated." });
-            }
-            const backup = yield* takeCoreSkill({ sourceDir, skillFile: input.skill.path }).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new InstructionFileError({ message: "The skill was not updated.", cause }),
-              ),
-            );
-            return { backup };
-          },
-        ),
-        [WS_METHODS.projectsReadFile]: (input) =>
-          workspaceFileSystem.readFile(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectReadFileError({
-                  ...input,
-                  ...projectFileFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.projectsWriteFile]: (input) =>
-          workspaceFileSystem.writeFile(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectWriteFileError({
-                  cwd: input.cwd,
-                  relativePath: input.relativePath,
-                  ...projectFileFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.projectsRenameFile]: (input) =>
-          workspaceFileSystem.renameFile(input).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectWriteFileError({
-                  cwd: input.cwd,
-                  relativePath: input.relativePath,
-                  ...projectFileFailureContext(cause),
-                  cause,
-                }),
-            ),
-          ),
-        [WS_METHODS.projectsMutate]: (mutation) =>
-          startup.enqueueCommand(mutateProject(mutation)).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectMutationError({
-                  commandId: mutation.commandId,
-                  message: describeProjectMutationFailure(cause),
-                  cause,
-                }),
-            ),
-          ),
         [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
         [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
         [WS_METHODS.filesystemBrowse]: (input) =>

@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - Reads the source of ws.ts.
+import * as NodeFS from "node:fs";
+
 import { assert, describe, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -51,4 +54,14 @@ describe("WebSocket RPC handler registration", () => {
       if (Exit.isFailure(failed)) assert.equal(Cause.squash(failed.cause), "expected failure");
     }).pipe(Effect.scoped),
   );
+});
+
+// Each feature keeps its calls in its own `*RpcHandlers.ts`, so two people can change two features
+// without a clash. Put a new call there, and lower this number when you move calls out of ws.ts.
+const HANDLERS_LEFT_IN_WS = 309;
+
+it("keeps new calls out of ws.ts", () => {
+  const source = NodeFS.readFileSync(new URL("./ws.ts", import.meta.url), "utf8");
+  const handlers = source.match(/^ +\[\w*WS_METHODS\.\w+\]:/gm) ?? [];
+  assert.equal(handlers.length, HANDLERS_LEFT_IN_WS);
 });
