@@ -651,7 +651,7 @@ export default function FocusWidget(props: {
               <GripVerticalIcon className="size-3.5" />
             </span>
           </Tip>
-          <span className="flex-1 truncate font-medium text-2xs uppercase tracking-wide text-muted-foreground">
+          <span className="flex-1 truncate font-medium text-2xs text-muted-foreground">
             Notepad {total > 0 ? `${done}/${total}` : ""}
           </span>
           <ToggleGroup

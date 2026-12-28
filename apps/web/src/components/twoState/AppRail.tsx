@@ -249,7 +249,7 @@ export function AppRail({
                       <p
                         aria-hidden
                         className={cn(
-                          "px-2.5 pb-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase",
+                          "px-2.5 pb-1 text-2xs font-medium text-muted-foreground",
                           index === 0 ? "pt-1" : "pt-3",
                         )}
                       >

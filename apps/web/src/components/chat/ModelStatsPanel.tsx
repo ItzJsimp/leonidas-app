@@ -21,9 +21,7 @@ const price = (value: number | null) => (value === null ? dash : `$${Number(valu
 function Section(props: { title: string; rows: ReadonlyArray<readonly [string, string]> }) {
   return (
     <div className="grid gap-0.5">
-      <div className="text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {props.title}
-      </div>
+      <div className="text-2xs font-medium text-muted-foreground">{props.title}</div>
       {props.rows.map(([label, value]) => (
         <div key={label} className="flex items-baseline justify-between gap-6">
           <span className="text-muted-foreground">{label}</span>

@@ -357,7 +357,7 @@ export function DraftHeroHeadline({
       <ComboboxPopup align="center" className="w-72 overflow-hidden">
         <ComboboxSearchInput
           aria-label="Search projects"
-          placeholder="Search projects..."
+          placeholder="Search projects"
           value={pickerQuery}
           onChange={(event) => setPickerQuery(event.target.value)}
         />

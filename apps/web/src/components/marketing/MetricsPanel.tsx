@@ -19,9 +19,7 @@ export function MetricsPanel(props: { readonly metrics: ReadonlyArray<MarketingM
       <Kpis totals={all} />
       {(channels.length > 1 ? channels : []).map((channel) => (
         <section key={channel} aria-label={CHANNEL_LABEL[channel]} className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {CHANNEL_LABEL[channel]}
-          </h3>
+          <h3 className="text-xs font-medium text-muted-foreground">{CHANNEL_LABEL[channel]}</h3>
           <Kpis totals={metricTotals(props.metrics.filter((s) => s.channel === channel))} />
         </section>
       ))}

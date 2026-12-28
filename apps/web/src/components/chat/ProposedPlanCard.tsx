@@ -178,7 +178,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={handleCopyPlan}>
-              {isCopied ? "Copied!" : "Copy to clipboard"}
+              {isCopied ? "Copied" : "Copy to clipboard"}
             </MenuItem>
             <MenuItem onClick={handleDownload}>Download as a file</MenuItem>
             <MenuItem

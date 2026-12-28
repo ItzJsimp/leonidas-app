@@ -726,7 +726,7 @@ function Browse(props: {
                 if (rows.length === 0) return null;
                 return (
                   <div key={entry.id} role="group" aria-label={entry.label}>
-                    <div className="flex justify-between px-0.5 pt-3 pb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <div className="flex justify-between px-0.5 pt-3 pb-1.5 text-2xs font-medium text-muted-foreground">
                       <span>{entry.label}</span>
                       <span className="tabular-nums">{rows.length}</span>
                     </div>
@@ -975,9 +975,7 @@ function Detail(props: {
       </dl>
       {row.lastSummary ? (
         <section aria-label="Last result">
-          <div className="pb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Last result
-          </div>
+          <div className="pb-1.5 text-2xs font-medium text-muted-foreground">Last result</div>
           <p className="border-b border-border px-3 py-2 text-sm break-words">{row.lastSummary}</p>
         </section>
       ) : null}
@@ -1089,7 +1087,7 @@ function Detail(props: {
       ) : null}
       {isAgent && row.prompt ? (
         <section aria-label="Prompt">
-          <div className="flex justify-between pb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <div className="flex justify-between pb-1.5 text-2xs font-medium text-muted-foreground">
             <span>Prompt</span>
             {row.model ? <span>Model: {row.model}</span> : null}
           </div>

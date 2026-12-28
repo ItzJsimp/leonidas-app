@@ -369,9 +369,7 @@ function Source(props: {
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 px-4 py-3">
-      <h3 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-        {props.heading}
-      </h3>
+      <h3 className="text-2xs font-medium text-muted-foreground">{props.heading}</h3>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium">
         {props.children}
       </div>

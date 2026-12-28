@@ -34,9 +34,7 @@ export function OutputDock({
       {shown.map((section) => (
         <Fragment key={section.kind}>
           <section aria-label={section.heading} className="py-3.5">
-            <h3 className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {section.heading}
-            </h3>
+            <h3 className="mb-2 text-2xs font-medium text-muted-foreground">{section.heading}</h3>
             <div className="space-y-2">
               {section.items.map((item, index) => {
                 const key = `${item.kind}:${index}:${item.kind === "replies" ? item.replies.join("|") : item.text}`;
@@ -95,9 +93,7 @@ export function OutputDock({
           </section>
           {next && section.kind === "summary" ? (
             <section data-next-line aria-label="What's next" className="py-3.5">
-              <h3 className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                ⏭️ What's next
-              </h3>
+              <h3 className="mb-2 text-2xs font-medium text-muted-foreground">What's next</h3>
               {renderMarkdown(next)}
             </section>
           ) : null}

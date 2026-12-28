@@ -705,7 +705,7 @@ function HandoffPreviewCard(props: {
         {item.status ? (
           <span
             className={cn(
-              "rounded px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wider",
+              "rounded px-1.5 py-0.5 text-2xs font-medium capitalize",
               item.status === "failed"
                 ? "bg-destructive/15 text-destructive"
                 : "bg-success/15 text-success",
@@ -746,7 +746,7 @@ function HandoffPreviewCard(props: {
 
       {item.summary ? (
         <div className="space-y-1">
-          <div className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
+          <div className="text-2xs font-medium text-muted-foreground">
             Summary that moved with the chat
           </div>
           <div className="max-h-80 select-text overflow-y-auto whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/40 p-2.5 font-mono text-2xs leading-relaxed text-muted-foreground">

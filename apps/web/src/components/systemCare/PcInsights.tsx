@@ -173,9 +173,7 @@ function PartTile(props: {
           <props.icon className="size-4.5" />
         </div>
         <div className="min-w-0">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {props.title}
-          </div>
+          <div className="text-xs font-medium text-muted-foreground">{props.title}</div>
           <div className="truncate font-medium" title={props.name}>
             {props.name}
           </div>

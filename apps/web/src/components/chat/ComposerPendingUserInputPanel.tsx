@@ -674,8 +674,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   const composerPlaceholder = isNoteMode
     ? activeQuestion.allowCustomAnswer === false
-      ? "Add a note with your choice (optional)..."
-      : "Add a note (optional), or press Enter to send..."
+      ? "Add a note with your choice (optional)"
+      : "Add a note (optional), or press Enter to send"
     : "Type your own answer...";
 
   const composerAriaLabel = isNoteMode
@@ -965,7 +965,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 <span
                   className={cn(
                     "min-w-0 truncate text-end font-medium",
-                    summary.muted ? "pe-0.5 italic text-muted-foreground" : "text-foreground",
+                    summary.muted ? "text-muted-foreground" : "text-foreground",
                   )}
                 >
                   {summary.text}

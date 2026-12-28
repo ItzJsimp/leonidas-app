@@ -172,9 +172,7 @@ export function NotificationRules({
           ] as const
         ).map(([heading, text, tabular]) => (
           <div key={heading} className="rounded-xl border border-border bg-card p-3.5">
-            <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {heading}
-            </p>
+            <p className="text-2xs font-medium text-muted-foreground">{heading}</p>
             <p
               className={`mt-1 text-sm font-medium text-foreground${tabular ? " tabular-nums" : ""}`}
             >

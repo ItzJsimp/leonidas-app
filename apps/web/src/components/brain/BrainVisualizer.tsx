@@ -426,7 +426,7 @@ function BrainMap({
         {selectedNode ? (
           <div className="absolute top-3 right-3 z-20 w-64 rounded-lg border border-border bg-card/95 p-3.5 shadow-2xl backdrop-blur-xl">
             <div className="mb-1.5 flex items-start justify-between gap-1">
-              <span className="truncate text-sm font-bold text-foreground">
+              <span className="truncate text-sm font-semibold text-foreground">
                 {selectedNode.label}
               </span>
               <button

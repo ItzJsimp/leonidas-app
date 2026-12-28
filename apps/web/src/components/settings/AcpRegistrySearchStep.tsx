@@ -160,7 +160,7 @@ export function AcpRegistrySearchStep({
                 setSubmittedQuery(nextQuery.trim());
               }, 300);
             }}
-            placeholder="Search AI services…"
+            placeholder="Search AI services"
             size="sm"
             type="search"
             value={query}

@@ -46,7 +46,7 @@ describe("FontFamilyPicker", () => {
       />,
     );
 
-    const input = document.querySelector<HTMLInputElement>('input[placeholder="Search fonts…"]');
+    const input = document.querySelector<HTMLInputElement>('input[placeholder="Search fonts"]');
     expect(input).not.toBeNull();
     const press = (key: string) => userEvent.keyboard(`{${key}}`);
 

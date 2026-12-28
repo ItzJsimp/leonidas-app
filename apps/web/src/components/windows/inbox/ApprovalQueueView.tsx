@@ -285,11 +285,9 @@ export function ApprovalQueueView() {
               )}
               {cleared.length > 0 ? (
                 <section aria-label="Cleared today" className="px-4 pb-3 pt-5">
-                  <h3 className="mb-2 flex justify-between text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-2 flex justify-between text-2xs font-medium text-muted-foreground">
                     Cleared today
-                    <span className="tabular-nums normal-case tracking-normal">
-                      {cleared.length}
-                    </span>
+                    <span className="tabular-nums">{cleared.length}</span>
                   </h3>
                   <ul className="text-xs text-muted-foreground">
                     {cleared.map((entry) => (

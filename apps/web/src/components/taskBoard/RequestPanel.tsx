@@ -109,7 +109,7 @@ export function RequestPanel(props: {
         {kind === "review" && claims.length > 0 ? (
           <section aria-label="Done when">
             <div className="mb-1.5 flex items-baseline justify-between">
-              <h3 className="text-xs font-medium uppercase text-muted-foreground">Done when</h3>
+              <h3 className="text-xs font-medium text-muted-foreground">Done when</h3>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {claims.filter((claim) => claim.done).length} of {claims.length} pass
               </span>

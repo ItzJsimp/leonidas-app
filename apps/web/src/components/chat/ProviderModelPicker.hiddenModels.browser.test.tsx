@@ -91,7 +91,7 @@ describe("ProviderModelPicker with no visible models", () => {
   it("does not blame hidden models when nothing is hidden", async () => {
     await using _screen = await renderPicker([]);
     await openAccount();
-    await expect.element(page.getByPlaceholder("Search models...")).toBeVisible();
+    await expect.element(page.getByPlaceholder("Search models")).toBeVisible();
     await expect.element(page.getByText("All models are hidden.")).not.toBeInTheDocument();
   });
 });

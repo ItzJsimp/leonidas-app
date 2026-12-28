@@ -49,7 +49,7 @@ export function AssistantCitationCommentEditor({
         aria-label="Note on the quoted text"
         aria-description="Press Enter to save the note. Press Command or Ctrl and Enter to save and send. Press Shift and Enter for a new line."
         aria-invalid={commentTooLong || undefined}
-        placeholder="Add a note (optional)..."
+        placeholder="Add a note (optional)"
         rows={2}
         className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
         value={comment}

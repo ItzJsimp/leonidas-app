@@ -315,9 +315,7 @@ export function ThreadPill({ title }: { readonly title: string }) {
 function CodeBlock({ label, children }: { readonly label: string; readonly children: string }) {
   return (
     <section className="mb-5">
-      <h3 className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </h3>
+      <h3 className="mb-2 text-2xs font-medium text-muted-foreground">{label}</h3>
       <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-code px-3 py-2.5 font-mono text-xs leading-5 text-code-foreground">
         {children}
       </pre>
@@ -362,9 +360,7 @@ export function PeekBody({
       ) : null}
       {peek.question ? (
         <section className="mb-5" aria-label="Answer options">
-          <h3 className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-            Pick an answer
-          </h3>
+          <h3 className="mb-2 text-2xs font-medium text-muted-foreground">Pick an answer</h3>
           <div className="flex flex-col gap-2">
             {peek.question.options.map((option) => (
               <Button

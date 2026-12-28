@@ -74,9 +74,5 @@ export function HelpText(props: {
 
 /** Marks a figure that nobody checked yet. */
 export function Unverified() {
-  return (
-    <span className="text-2xs font-medium text-warning-foreground uppercase tracking-wide">
-      Not verified
-    </span>
-  );
+  return <span className="text-2xs font-medium text-warning-foreground">Not verified</span>;
 }

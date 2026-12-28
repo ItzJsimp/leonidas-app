@@ -178,7 +178,7 @@ export function SidebarThreadHeader({
             onKeyDown={onSearchKeyDown}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setSearchFocused(false)}
-            placeholder="Search chats..."
+            placeholder="Search chats"
             aria-label="Search chats"
             role="combobox"
             aria-autocomplete="list"

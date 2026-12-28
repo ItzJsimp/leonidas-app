@@ -92,7 +92,7 @@ function ReleaseSection({
       ) : (
         groups.map((group) => (
           <div key={group.title}>
-            <h4 className="mt-3 mb-1.5 text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+            <h4 className="mt-3 mb-1.5 text-2xs font-medium text-muted-foreground">
               {group.title}
             </h4>
             <ul className="list-disc space-y-1.5 ps-4 text-sm leading-relaxed marker:text-muted-foreground/60">

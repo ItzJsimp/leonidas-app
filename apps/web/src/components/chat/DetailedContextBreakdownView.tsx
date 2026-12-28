@@ -130,7 +130,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
           <Button size="icon-xs" variant="ghost" onClick={onBack} aria-label="Go back to overview">
             <ArrowLeftIcon className="size-4" />
           </Button>
-          <span className="text-sm font-semibold tracking-tight">Chat memory</span>
+          <span className="text-sm font-semibold">Chat memory</span>
         </div>
         <span className="pe-1 text-2xs text-muted-foreground">
           {breakdown.source === "provider"
@@ -204,7 +204,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search files, tools, skills..."
+            placeholder="Search files, tools, skills"
             aria-label="Search chat memory"
             size="compact"
             className="h-8"

@@ -47,7 +47,7 @@ export function SimHud({
         className="flex w-full items-baseline justify-between text-left"
         onClick={() => setCollapsed((value) => !value)}
       >
-        <span className="text-xs font-semibold tracking-wide uppercase">Simulation</span>
+        <span className="text-xs font-semibold">Simulation</span>
         <span className="text-xs text-muted-foreground">{collapsed ? "show" : "hide"}</span>
       </button>
       <div className="mt-2 flex items-end gap-4">

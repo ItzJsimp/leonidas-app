@@ -144,7 +144,7 @@ describe("ComposerPendingUserInputPanel", () => {
     });
     expect(markup).toContain('data-note-mode="true"');
     expect(markup).toContain("data-pending-user-input-note-badge");
-    expect(markup).toContain("Add a note (optional), or press Enter to send...");
+    expect(markup).toContain("Add a note (optional), or press Enter to send");
     expect(markup).toContain("Send 3 answers");
     const filledPrimaryButtons =
       markup.match(/<button[^>]*class="[^"]*(?:^|\s)bg-primary(?:\s|")[^"]*"/g) ?? [];
@@ -168,7 +168,7 @@ describe("ComposerPendingUserInputPanel", () => {
     };
     const markup = renderPanel(choiceOnly);
     expect(markup).toContain('data-note-mode="true"');
-    expect(markup).toContain("Add a note with your choice (optional)...");
+    expect(markup).toContain("Add a note with your choice (optional)");
   });
 
   it("renders a compact collapsed pill with Resume and a non-destructive retry error banner", () => {

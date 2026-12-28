@@ -15,7 +15,7 @@ export function CommandCenterForward() {
   const now = useNowMs();
   return (
     <div className="min-w-0">
-      <h1 className="font-display text-3xl leading-tight font-bold tracking-tight">
+      <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">
         {greetingFor(new Date(now))}
       </h1>
       <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">

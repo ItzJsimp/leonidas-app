@@ -168,7 +168,7 @@ export function BatchApproval(props: {
               aria-label={props.brandNames[brand] ?? brand}
               className="flex flex-col gap-1"
             >
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 {props.brandNames[brand] ?? brand}
               </h3>
               <ul className="flex flex-col divide-y divide-border rounded-md border border-border">

@@ -145,9 +145,7 @@ export function HandoffSessionCard(props: {
       {summary.length > 0 ? (
         <div className="min-w-0 border-t border-border/60 pt-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
-              Brief
-            </span>
+            <span className="text-2xs font-medium text-muted-foreground">Brief</span>
             <Button
               size="compact"
               variant="ghost-muted"

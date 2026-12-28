@@ -15,7 +15,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useLocalUpdatedStore } from "./LocalUpdatedBar";
 import { localChangeLanding, localChangeStatus, orderedLocalNotes } from "./localBuild.logic";
 
-const LABEL_CLASS = "text-3xs font-medium tracking-wider text-muted-foreground uppercase";
+const LABEL_CLASS = "text-2xs font-medium text-muted-foreground";
 
 function ChangeRow({
   change,

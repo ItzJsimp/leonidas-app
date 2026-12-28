@@ -611,7 +611,7 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
                   <div className="flex flex-col gap-4">
                     {limitGroups.map((entry) => (
                       <div key={entry.group}>
-                        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <div className="text-xs font-medium text-muted-foreground">
                           {entry.group}
                         </div>
                         <ul className="divide-y">

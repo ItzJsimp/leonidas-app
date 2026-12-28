@@ -18,9 +18,7 @@ export function AuthSurfaceShell({ children }: { readonly children: ReactNode })
             </div>
           ) : null}
           <div className="relative h-full p-5 sm:p-6">
-            <p className="text-3xs font-semibold tracking-widest text-muted-foreground uppercase">
-              {APP_TITLE}
-            </p>
+            <p className="text-2xs font-medium text-muted-foreground">{APP_TITLE}</p>
           </div>
         </header>
       }

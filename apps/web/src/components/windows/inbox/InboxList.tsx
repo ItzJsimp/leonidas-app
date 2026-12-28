@@ -259,7 +259,7 @@ export function InboxList({
               <section key={group.key} aria-label={group.label} className="flex flex-col gap-1.5">
                 <h2
                   className={cn(
-                    "flex items-center gap-1.5 px-1 text-2xs font-semibold tracking-wider uppercase",
+                    "flex items-center gap-1.5 px-1 text-2xs font-medium",
                     group.key === "needs-you"
                       ? "text-destructive-foreground"
                       : "text-muted-foreground",

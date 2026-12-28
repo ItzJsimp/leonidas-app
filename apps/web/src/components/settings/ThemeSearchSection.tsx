@@ -298,7 +298,7 @@ export function ThemeSearchSection({
             if (event.key === "Enter" && !isSearching && installingId === null)
               runSearch(query.trim());
           }}
-          placeholder="Search themes..."
+          placeholder="Search themes"
           size="lg"
           type="search"
           value={query}

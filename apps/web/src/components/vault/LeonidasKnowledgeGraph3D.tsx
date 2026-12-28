@@ -463,7 +463,7 @@ export function LeonidasKnowledgeGraph3D({
           <Search className="w-3.5 h-3.5 text-primary" />
           <input
             type="text"
-            placeholder="Search the note map…"
+            placeholder="Search the note map"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-48 bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none"

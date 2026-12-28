@@ -932,7 +932,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           >
             <ComboboxSearchInput
               ref={searchInputRef}
-              placeholder="Search models..."
+              placeholder="Search models"
               aria-label="Search models"
               value={searchQuery}
               onChange={(e) => {

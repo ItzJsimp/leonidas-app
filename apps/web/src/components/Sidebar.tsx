@@ -3641,7 +3641,7 @@ export default function Sidebar({
           >
             <ComboboxSearchInput
               aria-label="Search projects"
-              placeholder="Search projects..."
+              placeholder="Search projects"
               value={projectScopeMenuState.query}
               onKeyDown={(event) => {
                 if (

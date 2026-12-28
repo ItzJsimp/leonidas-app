@@ -704,11 +704,11 @@ export function buildRootGroups(input: {
 export function getCommandPaletteInputPlaceholder(mode: CommandPaletteMode): string {
   switch (mode) {
     case "root":
-      return "Search commands, projects, and chats...";
+      return "Search commands, projects, and chats";
     case "root-browse":
       return "Enter project path (e.g. ~/projects/my-app)";
     case "submenu":
-      return "Search...";
+      return "Search";
     case "submenu-browse":
       return "Enter path (e.g. ~/projects/my-app)";
   }

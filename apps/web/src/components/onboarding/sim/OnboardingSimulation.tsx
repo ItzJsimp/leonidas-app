@@ -298,9 +298,7 @@ function PersonaPicker({
       </div>
       {history.length > 0 ? (
         <div className="space-y-1.5 border-t border-border pt-4">
-          <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Past runs
-          </h2>
+          <h2 className="text-xs font-medium text-muted-foreground">Past runs</h2>
           {history.slice(0, 5).map((entry) => (
             <div key={entry.finishedAt} className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate">

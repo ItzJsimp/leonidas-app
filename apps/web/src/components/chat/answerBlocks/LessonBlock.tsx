@@ -65,7 +65,7 @@ export function LessonBlock({ block }: { block: LessonBlockData }) {
               {card.kind ? (
                 <div
                   className={cn(
-                    "text-2xs font-semibold tracking-wide uppercase",
+                    "text-2xs font-medium",
                     card.kind === "warn" ? "text-warning-foreground" : "text-muted-foreground",
                   )}
                 >

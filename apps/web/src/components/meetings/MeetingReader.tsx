@@ -515,9 +515,7 @@ function NoteList(props: { readonly title: string; readonly lines: readonly stri
   if (props.lines.length === 0) return null;
   return (
     <section aria-label={props.title} className="flex flex-col gap-1.5">
-      <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {props.title}
-      </h3>
+      <h3 className="text-2xs font-medium text-muted-foreground">{props.title}</h3>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
         {props.lines.map((line, index) => (
           <li key={`${index}-${line}`}>{line}</li>

@@ -23,9 +23,7 @@ const SHOWN = 5;
 function Section(props: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {props.title}
-      </h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{props.title}</h3>
       {props.children}
     </section>
   );

@@ -33,7 +33,7 @@ export function Card(props: {
       {props.title ? (
         <header className="mb-4 flex flex-wrap items-start gap-3">
           <div className="min-w-40 flex-1">
-            <h2 className="text-sm font-semibold tracking-tight">{props.title}</h2>
+            <h2 className="text-sm font-semibold">{props.title}</h2>
             {props.hint ? (
               <div className="mt-0.5 text-xs text-muted-foreground">{props.hint}</div>
             ) : null}
@@ -307,7 +307,7 @@ export function Stepper(props: {
       <div className="min-w-[4.5rem] text-center leading-tight">
         <div
           className={cn(
-            "text-[10px] font-medium uppercase tracking-wide",
+            "text-3xs font-medium",
             props.tone === "warning" ? "text-warning" : "text-error",
           )}
         >

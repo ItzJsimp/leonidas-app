@@ -87,7 +87,7 @@ function EmptyContentSearchDialog() {
       aria-label="Search project contents"
       escapeLabel="Back"
       footerActionLabel="Open file"
-      inputProps={{ disabled: true, placeholder: "Search project contents…" }}
+      inputProps={{ disabled: true, placeholder: "Search project contents" }}
       mode="none"
       panelSize="fill"
       testId="project-content-search"

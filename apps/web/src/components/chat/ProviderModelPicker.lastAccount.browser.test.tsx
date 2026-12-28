@@ -65,7 +65,7 @@ describe("ProviderModelPicker reopening", () => {
       // Look at another tab, then close: the next open must come back to the chosen model.
       await userEvent.click(page.getByRole("button", { name: "Favorites", exact: true }));
       await userEvent.keyboard("{Escape}");
-      await expect.element(page.getByPlaceholder("Search models...")).not.toBeInTheDocument();
+      await expect.element(page.getByPlaceholder("Search models")).not.toBeInTheDocument();
     }
   });
 });

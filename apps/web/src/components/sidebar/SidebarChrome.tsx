@@ -143,7 +143,7 @@ function SidebarBrandMark({
   currentApp?: string;
 }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium">
       <span className="[text-box:trim-both_cap_alphabetic]">Leonidas</span>
       <span
         aria-hidden="true"

@@ -19,9 +19,7 @@ function issueLabel(url: string): string {
 export function Section(props: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2" aria-label={props.title}>
-      <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {props.title}
-      </h3>
+      <h3 className="font-medium text-muted-foreground text-xs">{props.title}</h3>
       {props.children}
     </section>
   );

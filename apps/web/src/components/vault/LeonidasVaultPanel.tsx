@@ -165,9 +165,7 @@ export function LeonidasVaultPanel({
         <div className="p-3 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
-            <span className="font-semibold text-xs tracking-wider uppercase text-foreground">
-              Leonidas Vault
-            </span>
+            <span className="font-semibold text-xs text-foreground">Leonidas Vault</span>
           </div>
           <button
             type="button"
@@ -186,7 +184,7 @@ export function LeonidasVaultPanel({
             <Search className="w-3.5 h-3.5 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search notes…"
+              placeholder="Search notes"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               className="w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -361,7 +359,7 @@ export function LeonidasVaultPanel({
                   type="text"
                   value={activeNote.title}
                   onChange={(e) => handleUpdateTitle(e.target.value)}
-                  className="bg-transparent text-base font-bold text-foreground focus:outline-none focus:border-b border-primary w-2/3"
+                  className="bg-transparent text-base font-semibold text-foreground focus:outline-none focus:border-b border-primary w-2/3"
                   placeholder="Note title"
                 />
 
@@ -464,7 +462,7 @@ export function LeonidasVaultPanel({
                     ))}
                   </div>
                 ) : (
-                  <div className="text-xs text-muted-foreground/70 italic">
+                  <div className="text-xs text-muted-foreground/70">
                     No notes link to this note yet. Add [[this note title]] in another note to link
                     it.
                   </div>
