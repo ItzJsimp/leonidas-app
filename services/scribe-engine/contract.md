@@ -1,4 +1,6 @@
-# Scribe engine contract (v1.10)
+# Scribe engine contract (v1.12)
+
+v1.12 (2026-12-28): no take is lost. The engine writes the audio to `failed/` while the user talks, and deletes it only when the text is in the history. `GET /v1/failed` lists the takes that wait for a retry, `DELETE /v1/failed/{id}` deletes one, and `POST /v1/retry` takes an optional `id`. Additive: an older engine answers 404 for `/v1/failed`, and a client must then show no list.
 
 v1.10 (2026-12-15): `POST /v1/dictate` transcribes and cleans a take that another device recorded, for example the phone web app. `GET` and `POST /v1/rewrite` list the rewrite presets and rewrite text with one. Additive: an older engine answers 404. A client must then use its own path or hide the control.
 
@@ -81,9 +83,20 @@ Reply: `{"service":"leonidas-scribe","apiVersion":1,"state":"processing"}`. When
 
 ### `POST /v1/retry` (v1.5)
 
-Run the newest failed take again. Allowed in `ready` only. When every speech provider fails, the engine keeps the audio in `failed/` next to the history file (20 files, 7 days at most), and the `stt_error` message ends with "The audio is saved. Retry it in Scribe."
+Run a failed take again: the one in the body `{"id":"..."}` (v1.12), or the newest when the body is empty or has no id. Allowed in `ready` only. The engine keeps the audio of a take in `failed/` next to the history file (50 files, 30 days at most) when:
+
+- every speech provider fails,
+- the audio has a voice but no words come back,
+- the history file cannot be written, or
+- the engine stops during the take. The next start recovers the audio up to about 1 second before the stop.
+
+The `stt_error` message then ends with "The audio is saved. Retry it in Scribe." A take from private mode is kept too. Its retry uses only the offline model, also when private mode is off.
 
 Reply: the state reply with `processing`. The result is a normal `history` event. The text goes to the clipboard, never into the focused window. The file is removed when the take succeeds. `404 nothing_to_retry` when no file is saved. `409 invalid_state` when not ready.
+
+### `GET /v1/failed` and `DELETE /v1/failed/{id}` (v1.12)
+
+`GET` returns `{"items":[{"id","at","durationMs","private"}]}`, newest first. `at` is when the recording started. The take that runs now is not in the list. `DELETE` replies 200 `{"deleted":true}`, or 404 `not_found` for an unknown id.
 
 ### `POST /v1/dictate` (v1.10)
 

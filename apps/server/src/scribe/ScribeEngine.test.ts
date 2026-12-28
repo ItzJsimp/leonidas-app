@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http";
 
 // Loaded by path so the server typecheck does not pull the Node-only mock into its Effect rules.
 interface MockScribeEngineOptions {
+  failedTakes?: number;
   readonly port?: number;
   readonly fail?: "status" | "events" | "dictionary" | "settings" | "all";
   readonly historyCount?: number;
@@ -50,9 +51,20 @@ it.effect("starts and stops a dictation", () =>
 it.effect("a retry with no saved take is not_found, and invalid_state while listening", () =>
   Effect.gen(function* () {
     const engine = yield* withMock();
-    expect((yield* Effect.flip(engine.retry)).reason).toBe("not_found");
+    expect((yield* Effect.flip(engine.retry({}))).reason).toBe("not_found");
     yield* engine.start({ mode: "toggle" });
-    expect((yield* Effect.flip(engine.retry)).reason).toBe("invalid_state");
+    expect((yield* Effect.flip(engine.retry({}))).reason).toBe("invalid_state");
+  }),
+);
+
+it.effect("lists failed takes, retries one by id and deletes one", () =>
+  Effect.gen(function* () {
+    const engine = yield* withMock({ failedTakes: 3 });
+    const [first, second, third] = (yield* engine.listFailed).items;
+    expect(yield* engine.retry({ id: second!.id })).toEqual({ state: "processing" });
+    expect(yield* engine.deleteFailed({ id: first!.id })).toEqual({ deleted: true });
+    expect((yield* engine.listFailed).items).toEqual([third]);
+    expect((yield* Effect.flip(engine.deleteFailed({ id: "gone" }))).reason).toBe("not_found");
   }),
 );
 

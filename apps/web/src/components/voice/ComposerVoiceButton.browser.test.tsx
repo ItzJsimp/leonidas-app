@@ -52,7 +52,12 @@ vi.mock("./DiscordWalkthrough", () => ({ DiscordWalkthrough: () => null }));
 vi.mock("./ScribePill", () => ({ ScribePill: () => null }));
 vi.mock("./recordVoice", () => ({
   voiceAudioBase64: async () => "AAAA",
-  recordVoice: () => ({
+  recordVoice: (
+    _stream: unknown,
+    _onPart: unknown,
+    onChunk: (part: number, chunk: Blob) => void,
+  ) => ({
+    chunk: onChunk(0, new Blob(["take"])),
     result: new Promise<Blob | null>((done) => (mocks.finish = done)),
     level: () => 0,
     stop: () => mocks.finish(new Blob(["take"])),
@@ -63,6 +68,7 @@ vi.mock("./recordVoice", () => ({
   }),
 }));
 import { ComposerVoiceButton } from "./ComposerVoiceButton";
+import { claimUnfinishedTake } from "./takeVault";
 import { useVoiceHost, VoiceSlot } from "./VoiceSlot";
 
 const environmentId = EnvironmentId.make("local");
@@ -93,7 +99,15 @@ function Composer({ question }: { question: boolean }) {
 const mic = (screen: Screen, label: string) =>
   screen.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 const tap = (screen: Screen, label: string) => act(() => mic(screen, label)!.click());
+const button = (screen: Screen, text: string) =>
+  [...screen.container.querySelectorAll("button")].find((item) => item.textContent === text);
 const answer = () => act(() => vi.advanceTimersByTimeAsync(SERVER_MS));
+
+/** The tests above leave their takes behind, as a closed page does. */
+async function emptyVault() {
+  const claim = () => claimUnfinishedTake(new AbortController().signal);
+  for (let take = await claim(); take; take = await claim()) await take.discard();
+}
 
 /** A phone that has a microphone, for one test. */
 function phone(): Disposable {
@@ -153,4 +167,29 @@ it("never asks for the microphone when it already knows there is no key", async 
   await answer();
   expect(getUserMedia).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain("Voice setup form");
+});
+
+it("offers a take again after the page goes away in the middle of it", async () => {
+  await emptyVault();
+  {
+    using _phone = phone();
+    await using screen = await render(<Composer question={false} />, { router: false });
+    await tap(screen, "Dictate a prompt");
+    expect(mic(screen, "Stop dictation")).not.toBeNull();
+  }
+  expect(mocks.cancel).not.toHaveBeenCalled();
+  expect(mocks.transcribe).not.toHaveBeenCalled();
+  await using screen = await render(<Composer question={false} />, { router: false });
+  await vi.waitFor(() => expect(button(screen, "Retry")).toBeDefined());
+  expect(mocks.transcribe).not.toHaveBeenCalled();
+  // No network yet: the take stays, and the next retry works.
+  mocks.transcribe.mockResolvedValueOnce({ _tag: "Failure", error: new Error("Offline.") });
+  await act(() => button(screen, "Retry")!.click());
+  await vi.waitFor(() => expect(screen.container.textContent).toContain("Offline."));
+  await act(() => button(screen, "Retry")!.click());
+  await vi.waitFor(() => expect(onText).toHaveBeenCalledWith("Hello there. "));
+  await screen.unmount();
+  await using next = await render(<Composer question={false} />, { router: false });
+  await new Promise((done) => setTimeout(done, 200));
+  expect(button(next, "Retry")).toBeUndefined();
 });

@@ -6,6 +6,7 @@ use crate::contract::{
 };
 use crate::history::{History, NewItem};
 use crate::stream_stt::{LiveSession, LiveStart, LiveStreamer};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
@@ -40,6 +41,8 @@ pub trait Recorder: Send {
     fn configure(&mut self, _cfg: &crate::config::AudioConfig) {}
     /// v1.11: optional non-blocking 16 kHz mono PCM tap for live streaming previews.
     fn set_pcm_sink(&mut self, _sink: Option<PcmSink>) {}
+    /// v1.12: write the next recording to this file while it runs. `cancel` ends the last write.
+    fn set_spool(&mut self, _path: Option<PathBuf>) {}
 }
 
 /// Bounded PCM16 tap shared between the audio callback and the live streamer.
@@ -66,6 +69,10 @@ pub trait Transcriber: Send + Sync {
         true
     }
     fn transcribe(&self, audio: &EncodedAudio) -> Result<Transcription, String>;
+    /// A take from private mode. It never leaves the device, even when private mode is off now.
+    fn transcribe_private(&self, audio: &EncodedAudio) -> Result<Transcription, String> {
+        self.transcribe(audio)
+    }
 }
 
 /// One polished dictation.
@@ -87,6 +94,10 @@ pub trait Polisher: Send + Sync {
             ..Polished::default()
         }
     }
+    /// Text of a private take: no cloud model reads it.
+    fn polish_private(&self, raw: &str) -> Polished {
+        self.polish_traced(raw)
+    }
     fn rewrite(&self, _text: &str, _instruction: &str) -> Result<String, String> {
         Err("Rewrite unavailable.".into())
     }
@@ -100,6 +111,9 @@ impl<T: Transcriber + ?Sized> Transcriber for Arc<T> {
     fn transcribe(&self, audio: &EncodedAudio) -> Result<Transcription, String> {
         (**self).transcribe(audio)
     }
+    fn transcribe_private(&self, audio: &EncodedAudio) -> Result<Transcription, String> {
+        (**self).transcribe_private(audio)
+    }
 }
 
 impl<T: Polisher + ?Sized> Polisher for Arc<T> {
@@ -108,6 +122,9 @@ impl<T: Polisher + ?Sized> Polisher for Arc<T> {
     }
     fn polish_traced(&self, raw: &str) -> Polished {
         (**self).polish_traced(raw)
+    }
+    fn polish_private(&self, raw: &str) -> Polished {
+        (**self).polish_private(raw)
     }
     fn rewrite(&self, text: &str, instruction: &str) -> Result<String, String> {
         (**self).rewrite(text, instruction)
@@ -180,6 +197,8 @@ struct Inner {
     live_session: Option<Box<dyn LiveSession>>,
     /// Monotonic take id so stale partial callbacks never leak after stop/cancel.
     take_gen: u64,
+    /// v1.12: the file that the current recording is written to.
+    spool: Option<PathBuf>,
 }
 
 struct Shared {
@@ -197,7 +216,7 @@ struct Shared {
     rewriting: AtomicBool,
     /// Bumped by `cancel_rewrite`, so a cancelled rewrite never pastes.
     rewrite_gen: AtomicU64,
-    /// Audio of takes that every provider failed, for a retry. `None` keeps nothing.
+    /// Audio of takes whose text is not saved yet, for a retry. `None` keeps nothing.
     failed: Option<crate::failed::FailedStore>,
     /// v1.11: optional live STT streamer for Composer capture takes.
     live_streamer: Option<Arc<dyn LiveStreamer>>,
@@ -231,6 +250,7 @@ impl Engine {
                 active_capture: None,
                 live_session: None,
                 take_gen: 0,
+                spool: None,
             }),
             subscribers: Mutex::new(Vec::new()),
             transcriber,
@@ -317,19 +337,45 @@ impl Engine {
         self
     }
 
-    /// Run the newest failed take again. Allowed in `ready` only. `Ok(None)`: nothing saved.
-    /// The text goes to history and the clipboard, never into the window in front.
-    pub fn retry(&self) -> Result<Option<State>, EngineError> {
+    /// v1.12: the saved takes, for `GET` and `DELETE /v1/failed`.
+    pub fn failed(&self) -> Option<&crate::failed::FailedStore> {
+        self.0.failed.as_ref()
+    }
+
+    /// v1.12: save the takes that a crash or a power cut stopped, and tell the user once.
+    pub fn recover_cut_off(&self, before_ms: u64) {
+        let recovered = self.failed().map_or(0, |store| store.recover(before_ms));
+        if recovered == 0 {
+            return;
+        }
+        Self::emit(
+            &self.0,
+            Event::Error {
+                code: "stt_error".into(),
+                message: "A dictation was cut off. The audio is saved. Retry it in Scribe.".into(),
+                at: now_iso(),
+            },
+        );
+    }
+
+    /// Run a saved take again: the one with this id, or the newest. Allowed in `ready` only.
+    /// `Ok(None)`: nothing saved. The text goes to history and the clipboard, never into the
+    /// window in front.
+    pub fn retry(&self, id: Option<&str>) -> Result<Option<State>, EngineError> {
         let shared = &*self.0;
+        let Some(store) = shared.failed.as_ref() else {
+            return Ok(None);
+        };
         // Read the file before the lock, so a slow disk never blocks status or start.
-        let Some((path, audio)) = shared.failed.as_ref().and_then(|s| s.latest()) else {
+        let Some(take) = store.load(id) else {
             return Ok(None);
         };
         let mut inner = shared.inner.lock().unwrap();
         if inner.state != State::Ready {
             return Err(EngineError::InvalidState(inner.state));
         }
-        let private = shared.transcriber.private_mode();
+        store.claim(&take.path);
+        let private = take.private || shared.transcriber.private_mode();
         Self::set_state(shared, &mut inner, State::Processing);
         drop(inner);
         let engine = self.clone();
@@ -337,12 +383,12 @@ impl Engine {
             .name("scribe-retry".into())
             .spawn(move || {
                 engine.process(
-                    audio,
+                    take.audio,
                     false,
                     Mode::Toggle,
                     String::new(),
                     private,
-                    Some(path),
+                    TakeFile::Saved(take.path),
                     None,
                     None,
                 )
@@ -688,6 +734,13 @@ impl Engine {
             None
         };
 
+        inner.spool = shared
+            .failed
+            .as_ref()
+            .map(|store| store.spool_path(inner.private));
+        let spool = inner.spool.clone();
+        inner.recorder.set_spool(spool);
+
         match inner.recorder.start() {
             Ok(()) => {
                 inner.mode = Some(mode);
@@ -758,6 +811,7 @@ impl Engine {
             }
             Err(message) => {
                 inner.recorder.set_pcm_sink(None);
+                inner.spool = None;
                 inner.mode = None;
                 inner.active_capture = None;
                 inner.live_session = None;
@@ -794,6 +848,13 @@ impl Engine {
         );
     }
 
+    /// The take is not wanted, so its file goes too.
+    fn drop_spool(shared: &Shared, inner: &mut Inner) {
+        if let (Some(path), Some(store)) = (inner.spool.take(), &shared.failed) {
+            store.remove(&path);
+        }
+    }
+
     /// Discard the current recording. No-op outside `listening`.
     pub fn cancel(&self) {
         let shared = &*self.0;
@@ -803,6 +864,7 @@ impl Engine {
                 return;
             }
             inner.recorder.cancel();
+            Self::drop_spool(shared, &mut inner);
             inner.mode = None;
             inner.active_capture = None;
             let session = inner.live_session.take();
@@ -868,6 +930,7 @@ impl Engine {
             }
         };
         if audio.duration_ms < shared.min_record_ms.load(Ordering::Relaxed) {
+            Self::drop_spool(shared, &mut inner);
             inner.active_capture = None;
             Self::set_state(shared, &mut inner, State::Ready);
             drop(inner);
@@ -876,6 +939,7 @@ impl Engine {
             }
             return Ok(State::Ready);
         }
+        let take_file = TakeFile::Recorded(inner.spool.take());
         Self::set_state(shared, &mut inner, State::Processing);
         drop(inner);
         // If Private Mode was turned on mid-take, cancel any live cloud session so
@@ -899,7 +963,7 @@ impl Engine {
                     mode,
                     app,
                     private,
-                    None,
+                    take_file,
                     capture_target,
                     live_session,
                 )
@@ -908,7 +972,6 @@ impl Engine {
         Ok(State::Processing)
     }
 
-    /// `retry_of`: the saved file this take came from. It is removed once the take succeeds.
     #[allow(clippy::too_many_arguments)]
     fn process(
         &self,
@@ -917,32 +980,78 @@ impl Engine {
         mode: Mode,
         app: String,
         private: bool,
-        retry_of: Option<std::path::PathBuf>,
+        take_file: TakeFile,
         capture_target: Option<String>,
         live_session: Option<Box<dyn LiveSession>>,
     ) {
         let shared = &*self.0;
         let started = Instant::now();
-        let done = || {
-            if let (Some(path), Some(store)) = (&retry_of, &shared.failed) {
-                store.remove(path);
+        let is_retry = matches!(take_file, TakeFile::Saved(_));
+        // Save the audio beside the transcription, so a take is on disk and costs no time.
+        let (kept, stt_result) = std::thread::scope(|scope| {
+            let saving = match (&take_file, &shared.failed) {
+                (TakeFile::Recorded(spool), Some(store)) => {
+                    let audio = &audio;
+                    Some(scope.spawn(move || store.keep(spool.as_deref(), audio, private)))
+                }
+                _ => None,
+            };
+            let streamed = live_session
+                .and_then(|session| session.finish())
+                .filter(|t| !t.text.trim().is_empty());
+            let stt_result = match streamed {
+                Some(t) => Ok(t),
+                None if private => shared.transcriber.transcribe_private(&audio),
+                None => shared.transcriber.transcribe(&audio),
+            };
+            let kept = match (&take_file, saving) {
+                (TakeFile::Saved(path), _) => Some(path.clone()),
+                (_, Some(saving)) => match saving.join() {
+                    Ok(Ok(path)) => Some(path),
+                    Ok(Err(e)) => {
+                        eprintln!("take not saved: {e}");
+                        None
+                    }
+                    Err(_) => None,
+                },
+                _ => None,
+            };
+            (kept, stt_result)
+        });
+        let settle = |done: bool| {
+            if let (Some(path), Some(store)) = (&kept, &shared.failed) {
+                store.settle(path, done);
+            }
+            // The final save failed but the text is safe: the spool file has no use now.
+            if let (true, TakeFile::Recorded(Some(spool)), Some(store)) =
+                (done, &take_file, &shared.failed)
+            {
+                store.remove(spool);
             }
         };
-        let streamed = live_session
-            .and_then(|session| session.finish())
-            .filter(|t| !t.text.trim().is_empty());
-        let stt_result = match streamed {
-            Some(t) => Ok(t),
-            None => shared.transcriber.transcribe(&audio),
+        let stt_result = match stt_result {
+            // A voice with no words back is a failed take, not silence.
+            Ok(t)
+                if t.text.trim().is_empty()
+                    && kept.is_some()
+                    && (is_retry || crate::audio::has_speech(&audio.pcm)) =>
+            {
+                Err("No words came back for this recording.".into())
+            }
+            other => other,
         };
         match stt_result {
-            Ok(t) if t.text.trim().is_empty() => done(),
+            Ok(t) if t.text.trim().is_empty() => settle(true),
             Ok(t) => {
                 let transcribed = Instant::now();
-                let polished_take = shared.polisher.polish_traced(&t.text);
+                let private = private || t.private || shared.transcriber.private_mode();
+                let polished_take = if private {
+                    shared.polisher.polish_private(&t.text)
+                } else {
+                    shared.polisher.polish_traced(&t.text)
+                };
                 let text = polished_take.text;
                 let polished = Instant::now();
-                let private = private || t.private || shared.transcriber.private_mode();
                 let pasted = !text.is_empty() && shared.paster.deliver(&text, paste, private);
                 let at_ms = crate::contract::unix_ms_now();
                 let at = crate::contract::iso_from_unix_ms(at_ms);
@@ -966,7 +1075,8 @@ impl Engine {
                         at_ms,
                     })
                 });
-                done();
+                // The audio goes only when the words are in the history.
+                settle(!matches!(saved, Some(Err(_))));
                 Self::emit(
                     shared,
                     Event::Transcript {
@@ -994,14 +1104,8 @@ impl Engine {
                 }
             }
             Err(mut message) => {
-                // Keep the audio, so the words are not lost. A retry keeps its own file. A private
-                // take is never kept: a later retry with private mode off would upload it.
-                let kept = match (&shared.failed, &retry_of) {
-                    (Some(_), Some(_)) => true,
-                    (Some(store), None) if !private => store.save(&audio).is_ok(),
-                    _ => false,
-                };
-                if kept {
+                settle(false);
+                if kept.is_some() {
                     message.push_str(" The audio is saved. Retry it in Scribe.");
                 }
                 Self::emit(
@@ -1018,6 +1122,14 @@ impl Engine {
         inner.active_capture = None;
         Self::set_state(shared, &mut inner, State::Ready);
     }
+}
+
+/// Where the audio of a take is on disk.
+enum TakeFile {
+    /// A new take, with the file the recorder wrote while the user talked.
+    Recorded(Option<PathBuf>),
+    /// A saved take that runs again.
+    Saved(PathBuf),
 }
 
 /// True when `app` is empty (non-Windows / unreadable / tests) or matches Leonidas / Electron.
@@ -1051,14 +1163,23 @@ pub mod fakes {
         pub fail_start: bool,
         pub duration_ms: u64,
         pub first: Option<Instant>,
+        pub pcm: Vec<f32>,
+        pub spool: Option<PathBuf>,
     }
 
     impl Recorder for FakeRecorder {
+        fn set_spool(&mut self, path: Option<PathBuf>) {
+            self.spool = path;
+        }
         fn start(&mut self) -> Result<(), String> {
             if self.fail_start {
                 return Err("No input device".into());
             }
             self.first = Some(Instant::now());
+            if let Some(path) = &self.spool {
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, [0; 4]).unwrap();
+            }
             Ok(())
         }
         fn stop(&mut self) -> Result<EncodedAudio, String> {
@@ -1067,7 +1188,7 @@ pub mod fakes {
                 mime: "audio/wav",
                 file_name: "audio.wav",
                 duration_ms: self.duration_ms,
-                pcm: Vec::new(),
+                pcm: self.pcm.clone(),
             })
         }
         fn cancel(&mut self) {}
@@ -1395,7 +1516,6 @@ mod tests {
     fn a_take_every_provider_failed_is_kept_and_a_retry_saves_and_copies_it() {
         struct Flaky(AtomicBool);
         impl Transcriber for Flaky {
-            // Unknown privacy counts as private, and a private take is never kept.
             fn private_mode(&self) -> bool {
                 false
             }
@@ -1439,7 +1559,7 @@ mod tests {
         )
         .with_failed_store(crate::failed::FailedStore::new(&dir.join("failed")));
         let store = crate::failed::FailedStore::new(&dir.join("failed"));
-        assert_eq!(engine.retry(), Ok(None));
+        assert_eq!(engine.retry(None), Ok(None));
         let rx = engine.subscribe();
         engine.start(Mode::Toggle, None).unwrap();
         engine.stop(true).unwrap();
@@ -1452,7 +1572,7 @@ mod tests {
         }
         wait_ready(&engine);
         assert_eq!(store.count(), 1);
-        assert_eq!(engine.retry(), Ok(Some(State::Processing)));
+        assert_eq!(engine.retry(None), Ok(Some(State::Processing)));
         match next_history_or_error(&rx) {
             Event::History { item } => {
                 assert_eq!(item.cleaned_text, "HELLO AGAIN");
@@ -1464,6 +1584,146 @@ mod tests {
         assert_eq!(store.count(), 0);
         assert_eq!(*copies.0.lock().unwrap(), ["HELLO AGAIN"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Speech-to-text that answers from a list, and says which calls had to stay on the device.
+    struct Script(
+        Mutex<Vec<Result<&'static str, &'static str>>>,
+        Mutex<Vec<bool>>,
+    );
+    impl Script {
+        fn answer(&self, private: bool) -> Result<Transcription, String> {
+            self.1.lock().unwrap().push(private);
+            let next = self.0.lock().unwrap().remove(0);
+            next.map_err(str::to_owned).map(|text| Transcription {
+                text: text.into(),
+                engine: SttEngine::Groq,
+                private,
+                source: "fake/stt".into(),
+            })
+        }
+    }
+    impl Transcriber for Script {
+        fn private_mode(&self) -> bool {
+            false
+        }
+        fn transcribe(&self, _: &EncodedAudio) -> Result<Transcription, String> {
+            self.answer(false)
+        }
+        fn transcribe_private(&self, _: &EncodedAudio) -> Result<Transcription, String> {
+            self.answer(true)
+        }
+    }
+
+    /// An engine with a store and one second of voice per take.
+    fn keeping_engine(
+        name: &str,
+        answers: Vec<Result<&'static str, &'static str>>,
+    ) -> (Engine, Arc<Script>, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("scribe-keep-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let script = Arc::new(Script(Mutex::new(answers), Mutex::default()));
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 1000,
+                pcm: vec![0.2; 16_000],
+                ..Default::default()
+            }),
+            Box::new(script.clone()),
+            Box::new(UpperPolish),
+            Box::new(Arc::new(FakePaster::default())),
+            250,
+            Some(Arc::new(History::open(&dir.join("history.jsonl")))),
+        )
+        .with_failed_store(crate::failed::FailedStore::new(&dir.join("failed")));
+        (engine, script, dir)
+    }
+
+    fn files(dir: &std::path::Path) -> usize {
+        std::fs::read_dir(dir.join("failed")).map_or(0, |d| d.count())
+    }
+
+    #[test]
+    fn a_take_is_on_disk_while_it_records_and_leaves_no_file_when_it_works() {
+        let (engine, _, dir) = keeping_engine("happy", vec![Ok("hello")]);
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        assert_eq!(files(&dir), 1);
+        engine.stop(false).unwrap();
+        assert!(matches!(next_history_or_error(&rx), Event::History { .. }));
+        wait_ready(&engine);
+        assert_eq!(files(&dir), 0);
+        // The user pressed Escape: nothing is kept.
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.cancel();
+        assert_eq!(files(&dir), 0);
+    }
+
+    #[test]
+    fn a_voice_with_no_words_back_is_kept_and_a_failed_retry_keeps_it() {
+        let (engine, _, _) =
+            keeping_engine("empty", vec![Ok(""), Ok(" "), Err("Offline."), Ok("hi")]);
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.stop(false).unwrap();
+        for _ in 0..3 {
+            assert!(matches!(next_history_or_error(&rx), Event::Error { .. }));
+            wait_ready(&engine);
+            let id = engine.failed().unwrap().list()[0].id.clone();
+            assert_eq!(engine.retry(Some(&id)), Ok(Some(State::Processing)));
+        }
+        assert!(matches!(next_history_or_error(&rx), Event::History { .. }));
+        wait_ready(&engine);
+        assert!(engine.failed().unwrap().list().is_empty());
+    }
+
+    #[test]
+    fn a_private_take_is_kept_and_its_retry_never_uses_the_cloud() {
+        let (engine, script, _) = keeping_engine("private", vec![Err("No model."), Ok("secret")]);
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        // Private mode was on when the take started, and it is off now.
+        engine.0.inner.lock().unwrap().private = true;
+        engine.stop(false).unwrap();
+        assert!(matches!(next_history_or_error(&rx), Event::Error { .. }));
+        wait_ready(&engine);
+        assert!(engine.failed().unwrap().list()[0].private);
+        engine.retry(None).unwrap();
+        match next_history_or_error(&rx) {
+            Event::History { item } => assert_eq!(item.private, Some(true)),
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(*script.1.lock().unwrap(), [true, true]);
+    }
+
+    #[test]
+    fn audio_stays_when_the_history_cannot_be_written() {
+        let (engine, _, dir) = keeping_engine("full-disk", vec![Ok("hello")]);
+        std::fs::create_dir_all(dir.join("history.jsonl")).unwrap();
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.stop(false).unwrap();
+        match next_history_or_error(&rx) {
+            Event::Error { code, .. } => assert_eq!(code, "store_error"),
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(engine.failed().unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_cut_off_take_is_announced_once_after_a_restart() {
+        let (engine, _, dir) = keeping_engine("cut-off", vec![]);
+        std::fs::create_dir_all(dir.join("failed")).unwrap();
+        std::fs::write(dir.join("failed/1000.part"), vec![1u8; 64_000]).unwrap();
+        let rx = engine.subscribe();
+        engine.recover_cut_off(2000);
+        engine.recover_cut_off(2000);
+        assert_eq!(engine.failed().unwrap().list()[0].duration_ms, 2000);
+        match rx.try_recv() {
+            Ok(Event::Error { message, .. }) => assert!(message.contains("Retry it in Scribe")),
+            e => panic!("{e:?}"),
+        }
+        assert!(rx.try_recv().is_err());
     }
 
     fn next_history_or_error(rx: &Receiver<Event>) -> Event {

@@ -61,6 +61,19 @@ export const scribeRetry = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: WS_METHODS.scribeRetry,
 });
 
+/** Takes whose text is not saved yet. A take can fail at any time, so it is always read fresh. */
+export const scribeFailedQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:scribe:failed",
+  tag: WS_METHODS.scribeListFailed,
+  staleTimeMs: 0,
+  idleTtlMs: 60_000,
+});
+
+export const scribeDeleteFailed = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:scribe:delete-failed",
+  tag: WS_METHODS.scribeDeleteFailed,
+});
+
 /** The presets of the desktop rewrite picker, for the rewrite bar on a phone. */
 export const scribeRewritePresetsQuery = createEnvironmentRpcQueryAtomFamily(
   connectionAtomRuntime,

@@ -6,12 +6,18 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::TrySendError;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TrySendError};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-const OUTPUT_RATE: u32 = 16_000;
+pub(crate) const OUTPUT_RATE: u32 = 16_000;
+/// A power cut in the middle of a take loses at most this much audio.
+const SPOOL_EVERY: Duration = Duration::from_secs(1);
+/// A microphone that fails before this much audio gives an error, not a take.
+const MIN_BROKEN_TAKE_MS: usize = 500;
 
 #[derive(Default)]
 struct Capture {
@@ -65,6 +71,10 @@ pub struct CpalRecorder {
     level: Arc<AtomicU32>,
     /// Optional non-blocking 16 kHz mono sink for live streaming STT.
     pcm_sink: Option<PcmSink>,
+    /// Where the next recording is written while the user talks.
+    spool_path: Option<PathBuf>,
+    /// Drop the sender to end the spool thread.
+    spool: Option<(Sender<()>, std::thread::JoinHandle<()>)>,
     #[cfg(test)]
     timings: Option<StartTimings>,
 }
@@ -90,6 +100,8 @@ impl CpalRecorder {
             first: None,
             level: Arc::default(),
             pcm_sink: None,
+            spool_path: None,
+            spool: None,
             #[cfg(test)]
             timings: None,
         }
@@ -127,6 +139,10 @@ impl Recorder for CpalRecorder {
 
     fn set_pcm_sink(&mut self, sink: Option<PcmSink>) {
         self.pcm_sink = sink;
+    }
+
+    fn set_spool(&mut self, path: Option<PathBuf>) {
+        self.spool_path = path;
     }
 
     fn start(&mut self) -> Result<(), String> {
@@ -189,6 +205,17 @@ impl Recorder for CpalRecorder {
                 play: play_at.elapsed(),
             });
         }
+        if let Some(path) = self.spool_path.take() {
+            let (stop, stopped) = std::sync::mpsc::channel();
+            let (capture, rate) = (capture.clone(), self.sample_rate);
+            // Without the thread the take still lives in memory, as before.
+            self.spool = std::thread::Builder::new()
+                .name("scribe-spool".into())
+                .spawn(move || spool(&capture, rate, &path, &stopped, SPOOL_EVERY))
+                .inspect_err(|e| eprintln!("spool: {e}"))
+                .ok()
+                .map(|thread| (stop, thread));
+        }
         self.capture = Some(capture);
         self.stream = Some(stream);
         Ok(())
@@ -197,11 +224,17 @@ impl Recorder for CpalRecorder {
     fn stop(&mut self) -> Result<EncodedAudio, String> {
         // Close the device before taking the lock or encoding the recording.
         drop(self.stream.take());
+        // No join: the caller waits for the words, and this thread ends by itself.
+        drop(self.spool.take());
         let capture = self.capture.take().ok_or("Microphone is not recording")?;
         let mut capture = capture.lock().map_err(|_| "Recording buffer lock failed")?;
         self.first = capture.first_buffer_at;
         if let Some(error) = capture.error.take() {
-            return Err(error);
+            // An unplugged microphone must not cost the words said before it.
+            if capture.samples.len() * 1000 < self.sample_rate as usize * MIN_BROKEN_TAKE_MS {
+                return Err(error);
+            }
+            eprintln!("{error}. Kept the audio before it.");
         }
         capture.pcm_sink = None;
         let samples = std::mem::take(&mut capture.samples);
@@ -212,6 +245,11 @@ impl Recorder for CpalRecorder {
     fn cancel(&mut self) {
         drop(self.stream.take());
         self.pcm_sink = None;
+        if let Some((stop, thread)) = self.spool.take() {
+            drop(stop);
+            // The caller deletes the file next, so the last write must be over.
+            let _ = thread.join();
+        }
         self.capture = None;
         self.first = None;
     }
@@ -469,6 +507,86 @@ fn resample(input: &[f32], rate: u32) -> Vec<f32> {
     out
 }
 
+/// Append the new samples of a live recording to `path`, so a crash or a power cut keeps them.
+/// It reads the shared buffer on its own thread: the audio callback never waits for the disk.
+fn spool(
+    capture: &Mutex<Capture>,
+    rate: u32,
+    path: &Path,
+    stopped: &Receiver<()>,
+    every: Duration,
+) {
+    let mut resampler = Resampler::new(rate);
+    let mut written = 0;
+    let mut file: Option<std::fs::File> = None;
+    while stopped.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
+        let new = match capture.lock() {
+            // `stop` empties the buffer.
+            Ok(capture) => capture.samples.get(written..).unwrap_or_default().to_vec(),
+            Err(_) => return,
+        };
+        if new.is_empty() {
+            continue;
+        }
+        written += new.len();
+        let bytes: Vec<u8> = resampler
+            .push(&new)
+            .into_iter()
+            .flat_map(|s| to_i16(s).to_le_bytes())
+            .collect();
+        let saved = (|| {
+            if file.is_none() {
+                if let Some(dir) = path.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                file = Some(std::fs::File::create(path)?);
+            }
+            let Some(file) = file.as_mut() else {
+                return Ok(());
+            };
+            file.write_all(&bytes)?;
+            file.sync_data()
+        })();
+        if let Err(e) = saved {
+            // A full disk: the take goes on in memory.
+            eprintln!("spool: {e}");
+            return;
+        }
+    }
+}
+
+/// The samples of a spool file. A torn last sample is dropped.
+pub(crate) fn pcm_from_le_bytes(bytes: &[u8]) -> Vec<f32> {
+    bytes
+        .chunks_exact(2)
+        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+        .collect()
+}
+
+/// The samples of a take that `encode` wrote: 16 kHz, mono, 16 bit.
+pub(crate) fn decode_flac(bytes: &[u8]) -> Result<Vec<f32>, String> {
+    let mut reader = claxon::FlacReader::new(bytes).map_err(|e| e.to_string())?;
+    let info = reader.streaminfo();
+    if (info.sample_rate, info.channels, info.bits_per_sample) != (OUTPUT_RATE, 1, 16) {
+        return Err("Not a dictation recording".into());
+    }
+    reader
+        .samples()
+        .map(|s| s.map(|v| v as f32 / 32768.0).map_err(|e| e.to_string()))
+        .collect()
+}
+
+/// True when at least half a second is as loud as a voice. It tells "no words came back" from
+/// a key press by accident in a quiet room.
+pub(crate) fn has_speech(pcm: &[f32]) -> bool {
+    const FRAME: usize = OUTPUT_RATE as usize / 10;
+    let loud = pcm.chunks_exact(FRAME).filter(|frame| {
+        let power = frame.iter().map(|s| s * s).sum::<f32>() / FRAME as f32;
+        power.sqrt() > 0.01
+    });
+    loud.count() >= 5
+}
+
 fn to_i16(sample: f32) -> i16 {
     (sample.clamp(-1.0, 1.0) * 32768.0).round() as i16
 }
@@ -555,6 +673,69 @@ mod tests {
             "FLAC should beat raw 16-bit PCM: {}",
             b.len()
         );
+    }
+
+    #[test]
+    fn a_live_recording_is_on_disk_before_it_stops() {
+        let dir = std::env::temp_dir().join(format!("scribe-spool-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("1.part");
+        let capture = Arc::new(Mutex::new(Capture::default()));
+        let (stop, stopped) = std::sync::mpsc::channel();
+        let thread = {
+            let (capture, path) = (capture.clone(), path.clone());
+            std::thread::spawn(move || {
+                spool(&capture, 48_000, &path, &stopped, Duration::from_millis(10))
+            })
+        };
+        let size = |want: u64| {
+            let end = Instant::now() + Duration::from_secs(5);
+            loop {
+                let len = std::fs::metadata(&path).map_or(0, |m| m.len());
+                if len >= want || Instant::now() > end {
+                    return len;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let tone = sine(48_000);
+        capture.lock().unwrap().samples.extend(&tone);
+        assert_eq!(
+            size(32_000),
+            32_000,
+            "one second is safe while the mic is open"
+        );
+        capture.lock().unwrap().samples.extend(&tone);
+        assert_eq!(size(64_000), 64_000);
+        // `stop` takes the samples away. The file keeps what it has.
+        capture.lock().unwrap().samples = Vec::new();
+        drop(stop);
+        thread.join().unwrap();
+        let pcm = pcm_from_le_bytes(&std::fs::read(&path).unwrap());
+        let whole = resample(&[tone.clone(), tone].concat(), 48_000);
+        assert_eq!(pcm.len(), whole.len());
+        assert!(pcm.iter().zip(&whole).all(|(a, b)| (a - b).abs() < 1e-3));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn flac_round_trip_gives_the_samples_back() {
+        let audio = encode(&sine(48_000), 48_000).unwrap();
+        let pcm = decode_flac(&audio.bytes).unwrap();
+        assert_eq!(pcm.len(), audio.pcm.len());
+        assert!(pcm
+            .iter()
+            .zip(&audio.pcm)
+            .all(|(a, b)| (a - b).abs() < 1e-3));
+        assert!(decode_flac(b"not flac").is_err());
+    }
+
+    #[test]
+    fn a_voice_is_speech_and_a_quiet_room_is_not() {
+        assert!(has_speech(&sine(16_000)));
+        let hiss: Vec<f32> = sine(16_000).iter().map(|s| s * 0.01).collect();
+        assert!(!has_speech(&hiss));
+        assert!(!has_speech(&[]));
     }
 
     #[test]

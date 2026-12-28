@@ -22,7 +22,7 @@ Data lives in `%APPDATA%\Leonidas\scribe-engine`: `config.json`, `dictionary.jso
 4. `Engine::start` (`engine.rs:396`) opens the microphone through cpal. The code is `CpalRecorder::start` at `audio.rs:122`.
 5. After the mic opens, the engine reads the app in front. It does this last, so the read never delays capture.
 6. The same key press warms the vendor connections: `groq.warm()` and `speech.warm()` at `main.rs:330`. Deepgram warm is in `backup.rs` (`DeepgramSpeech::warm`).
-7. Samples stay in memory until stop. `audio.maxRecordSeconds` caps the take (default 600 s).
+7. Samples stay in memory until stop. A second thread (`spool` in `audio.rs`) also writes them to `failed/<start>.part` each second, so a crash keeps them. `audio.maxRecordSeconds` caps the take (default 600 s).
 8. Key release, or a second toggle press, calls `Engine::stop` (`engine.rs:440`). A take under `audio.minRecordMs` (250 ms) is dropped.
 9. `CpalRecorder::stop` (`audio.rs:181`) closes the mic. `encode` (`audio.rs:344`) resamples to 16 kHz mono (`audio.rs:301`) and writes FLAC.
 10. The engine starts the thread `scribe-process` and runs `Engine::process` (`engine.rs:482`). State is `processing`.
@@ -32,7 +32,7 @@ Data lives in `%APPDATA%\Leonidas\scribe-engine`: `config.json`, `dictionary.jso
 14. Groq retries once on `whisper-large-v3` after a timeout, a 429 or a 5xx (`groq.rs:254`).
 15. The word list reaches each vendor in its own way. Deepgram gets up to 50 `keyterm` values. Groq gets a `prompt` of up to 800 characters (`dictionary.rs:228`). Gemini gets it in the instruction text.
 16. If every vendor fails, and the failure may be local (no key, network, timeout, 429, 5xx), the local whisper model tries.
-17. If all fail, `FailedStore` (`failed.rs:13`) keeps the audio (20 files, 7 days) and the engine sends an `stt_error` event. A private take is never kept.
+17. While the vendors work, `FailedStore` (`failed.rs`) saves the whole take as FLAC. The file goes only when the text is in the history. If all fail, it stays (50 files, 30 days) and the engine sends an `stt_error` event. A private take is kept too, and its retry stays on the device. `Engine::recover_cut_off` turns a leftover `.part` file into a saved take at start.
 18. Clean-up is `polish_traced` (`polish.rs:562`). It applies the dictionary replacements first.
 19. A take of four words or fewer takes the fast path (`polish.rs:84`): capital letter and a full stop. No model runs.
 20. Other takes go to `race` (`polish.rs:437`): Groq `qwen/qwen3.8-27b`, then after 800 ms Groq `openai/gpt-oss-20b`, then Gemini. A model that fails sits in a cooldown.

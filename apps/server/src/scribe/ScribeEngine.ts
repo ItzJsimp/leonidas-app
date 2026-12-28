@@ -1,5 +1,7 @@
 import {
   ScribeCommandResult,
+  ScribeFailedTakes,
+  ScribeRetryInput,
   type ScribeDeleteHistoryInput,
   type ScribeMeetingsInput,
   ScribeDeleteHistoryResult,
@@ -66,8 +68,15 @@ export class ScribeEngine extends Context.Service<
       input: ScribeStopInput,
     ) => Effect.Effect<ScribeCommandResult, ScribeEngineError>;
     readonly setCapture: (input: ScribeCaptureInput) => Effect.Effect<void, ScribeEngineError>;
-    /** Run the newest failed take again. `not_found` when the engine saved none. */
-    readonly retry: Effect.Effect<ScribeCommandResult, ScribeEngineError>;
+    /** Run a failed take again, the newest without an id. `not_found` when the engine saved none. */
+    readonly retry: (
+      input: ScribeRetryInput,
+    ) => Effect.Effect<ScribeCommandResult, ScribeEngineError>;
+    /** Takes whose text is not saved yet. Empty on an engine before v1.12. */
+    readonly listFailed: Effect.Effect<ScribeFailedTakes, ScribeEngineError>;
+    readonly deleteFailed: (
+      input: ScribeDeleteHistoryInput,
+    ) => Effect.Effect<ScribeDeleteHistoryResult, ScribeEngineError>;
     readonly listHistory: (
       input: ScribeListHistoryInput,
     ) => Effect.Effect<ScribeHistoryPage, ScribeEngineError>;
@@ -116,6 +125,7 @@ const decodeCommand = Schema.decodeUnknownEffect(ScribeCommandResult);
 const decodeStatus = Schema.decodeUnknownEffect(
   Schema.Struct({ state: ScribeEngineState, sampledAt: Schema.String }),
 );
+const decodeFailedTakes = Schema.decodeUnknownEffect(ScribeFailedTakes);
 const decodeDeleted = Schema.decodeUnknownEffect(ScribeDeleteHistoryResult);
 const decodeDictionary = Schema.decodeUnknownEffect(ScribeDictionary);
 const decodeSuggestions = Schema.decodeUnknownEffect(ScribeSuggestionList);
@@ -226,7 +236,24 @@ export const makeWith = (options: {
         ),
       );
 
-    const retry = call(HttpClientRequest.post(`${baseUrl}/v1/retry`), decodeCommand);
+    const retry = (input: ScribeRetryInput) =>
+      call(
+        HttpClientRequest.post(`${baseUrl}/v1/retry`).pipe(HttpClientRequest.bodyJsonUnsafe(input)),
+        decodeCommand,
+      );
+
+    const listFailed = call(HttpClientRequest.get(`${baseUrl}/v1/failed`), decodeFailedTakes).pipe(
+      Effect.catchIf(
+        (error) => error.reason === "not_found",
+        () => Effect.succeed({ items: [] }),
+      ),
+    );
+
+    const deleteFailed = (input: ScribeDeleteHistoryInput) =>
+      call(
+        HttpClientRequest.delete(`${baseUrl}/v1/failed/${encodeURIComponent(input.id)}`),
+        decodeDeleted,
+      );
 
     const listHistory = (input: ScribeListHistoryInput, publicOnly = false) => {
       const params: Record<string, string> = {};
@@ -434,6 +461,8 @@ export const makeWith = (options: {
       stop,
       setCapture,
       retry,
+      listFailed,
+      deleteFailed,
       listHistory,
       listPublicHistory: (input) => listHistory(input, true),
       deleteHistory,

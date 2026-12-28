@@ -36,6 +36,7 @@ import { CopyButton, KeyCaps } from "./ScribeParts";
 import type { ScribeTabProps } from "./ScribePage";
 import { mergeRecent } from "./scribeLive.logic";
 import { rewriteLabel } from "./transcripts.logic";
+import { UnfinishedTakes } from "./UnfinishedTakes";
 
 /** Home shows the newest few. Transcripts holds the rest. */
 const RECENT_ON_HOME = 5;
@@ -75,6 +76,7 @@ export function ScribeHomeTab({ environmentId, live }: ScribeTabProps) {
               See all in Transcripts
             </Button>
           </div>
+          <UnfinishedTakes environmentId={environmentId} live={live} />
           <RecentList
             items={items}
             loading={history.data === null && history.error === null}

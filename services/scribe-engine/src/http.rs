@@ -188,6 +188,9 @@ fn route(mut request: Request, engine: &Engine, services: &Services) {
     if path == "/v1/history" || path.starts_with("/v1/history/") {
         return history_route(request, engine, path, query);
     }
+    if path == "/v1/failed" || path.starts_with("/v1/failed/") {
+        return failed_route(request, engine, path);
+    }
     if path == "/v1/dictionary" {
         return dictionary_route(request, services);
     }
@@ -246,11 +249,20 @@ fn route(mut request: Request, engine: &Engine, services: &Services) {
             }
             Err(()) => error(request, 400, "bad_request"),
         },
-        ("/v1/retry", Method::Post) => match engine.retry() {
-            Ok(Some(state)) => json(request, 200, &StateReply::new(state)),
-            Ok(None) => error(request, 404, "nothing_to_retry"),
-            Err(EngineError::InvalidState(_)) => error(request, 409, "invalid_state"),
-        },
+        ("/v1/retry", Method::Post) => {
+            // No body is the call from before v1.12: the newest take.
+            let command = raw_body(&mut request).and_then(|body| {
+                serde_json::from_value::<Option<RetryRequest>>(body).map_err(|_| ())
+            });
+            let Ok(command) = command else {
+                return error(request, 400, "bad_request");
+            };
+            match engine.retry(command.and_then(|c| c.id).as_deref()) {
+                Ok(Some(state)) => json(request, 200, &StateReply::new(state)),
+                Ok(None) => error(request, 404, "nothing_to_retry"),
+                Err(EngineError::InvalidState(_)) => error(request, 409, "invalid_state"),
+            }
+        }
         ("/v1/credentials/groq", Method::Put) => {
             match body::<CredentialRequest>(&mut request) {
                 Ok(command) if !command.key.trim().is_empty() => {
@@ -370,6 +382,30 @@ fn history_route(request: Request, engine: &Engine, path: &str, query: &str) {
         Ok(true) => json(request, 200, &serde_json::json!({ "deleted": true })),
         Ok(false) => error(request, 404, "not_found"),
         Err(_) => error(request, 500, "store_error"),
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct RetryRequest {
+    id: Option<String>,
+}
+
+/// v1.12: `GET /v1/failed` and `DELETE /v1/failed/{id}`.
+fn failed_route(request: Request, engine: &Engine, path: &str) {
+    let id = path.strip_prefix("/v1/failed/").filter(|id| !id.is_empty());
+    match (request.method(), id) {
+        (Method::Get, None) => {
+            let items = engine.failed().map(|s| s.list()).unwrap_or_default();
+            json(request, 200, &serde_json::json!({ "items": items }));
+        }
+        (Method::Delete, Some(id)) => {
+            if engine.failed().is_some_and(|s| s.discard(id)) {
+                json(request, 200, &serde_json::json!({ "deleted": true }));
+            } else {
+                error(request, 404, "not_found");
+            }
+        }
+        _ => error(request, 405, "method_not_allowed"),
     }
 }
 
@@ -1338,6 +1374,59 @@ mod tests {
             .request("POST", "/v1/retry", "")
             .error(404, "nothing_to_retry");
         assert_eq!(server.request("GET", "/v1/retry", "").status, 405);
+    }
+
+    #[test]
+    fn failed_takes_are_listed_deleted_and_retried_by_id() {
+        let dir = temp_dir("failed");
+        let store = crate::failed::FailedStore::new(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for id in ["1000-1500", "2000-2500", "3000-3500"] {
+            std::fs::write(dir.join(format!("{id}.flac")), b"audio").unwrap();
+        }
+        let engine = Engine::new(
+            Box::new(FakeRecorder::default()),
+            Box::new(FakeStt(Ok("hello".into()))),
+            Box::new(UpperPolish),
+            Box::new(Arc::new(FakePaster::default())),
+            250,
+            None,
+        )
+        .with_failed_store(crate::failed::FailedStore::new(&dir));
+        let services = test_services(Arc::new(MemoryKeyStore::default()));
+        let server = TestServer(Some(
+            serve_with_ping(engine.clone(), services, 0, TEST_PING).unwrap(),
+        ));
+        let list = server.request("GET", "/v1/failed", "").body;
+        assert_eq!(list["items"].as_array().unwrap().len(), 3);
+        assert_eq!(list["items"][0]["id"], "3000-3500");
+        assert_eq!(list["items"][0]["durationMs"], 3500);
+        server
+            .request("DELETE", "/v1/failed/nope", "")
+            .error(404, "not_found");
+        assert_eq!(
+            server.request("DELETE", "/v1/failed/3000-3500", "").status,
+            200
+        );
+        server
+            .request("POST", "/v1/retry", r#"{"id":"nope"}"#)
+            .error(404, "nothing_to_retry");
+        server
+            .request("POST", "/v1/retry", "[1")
+            .error(400, "bad_request");
+        assert_eq!(
+            server
+                .request("POST", "/v1/retry", r#"{"id":"1000-1500"}"#)
+                .status,
+            200
+        );
+        let end = std::time::Instant::now() + Duration::from_secs(5);
+        while engine.state() != State::Ready && std::time::Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let left: Vec<String> = store.list().into_iter().map(|t| t.id).collect();
+        assert_eq!(left, ["2000-2500"], "only the named take ran");
+        assert_eq!(server.request("POST", "/v1/failed", "").status, 405);
     }
 
     #[test]

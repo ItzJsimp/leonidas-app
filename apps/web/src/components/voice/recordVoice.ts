@@ -60,19 +60,25 @@ const CHECK_MS = 100;
 
 /**
  * One recording with no time limit. `onPart` gets each finished part while the take goes on, and
- * `result` gives the last one. Both completion and cancellation release the microphone.
+ * `result` gives the last one. `onChunk` gets each second of audio at once, so the caller can save it
+ * before the take ends. Both completion and cancellation release the microphone.
  */
-export function recordVoice(stream: MediaStream, onPart: (part: Blob) => void = () => {}) {
+export function recordVoice(
+  stream: MediaStream,
+  onPart: (part: Blob) => void = () => {},
+  onChunk: (part: number, chunk: Blob) => void = () => {},
+) {
   const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((type) =>
     MediaRecorder.isTypeSupported(type),
   );
   const releaseMic = () => stream.getTracks().forEach((track) => track.stop());
+  let parts = 0;
   const openPart = () => {
     const recorder = new MediaRecorder(stream, {
       ...(mimeType ? { mimeType } : {}),
       audioBitsPerSecond: VOICE_BITS_PER_SECOND,
     });
-    return { recorder, chunks: [] as Blob[], bytes: 0, startedAt: Date.now() };
+    return { recorder, index: parts++, chunks: [] as Blob[], bytes: 0, startedAt: Date.now() };
   };
   let part: ReturnType<typeof openPart>;
   try {
@@ -112,14 +118,9 @@ export function recordVoice(stream: MediaStream, onPart: (part: Blob) => void = 
         if (cancelled) return;
         current.bytes += data.size;
         current.chunks.push(data);
+        onChunk(current.index, data);
       };
-      recorder.onerror = () => {
-        cancelled = true;
-        detach();
-        release();
-        reject(new Error("The microphone stopped. Check its connection and try again."));
-      };
-      recorder.onstop = () => {
+      const finish = () => {
         detach();
         const blob = cancelled ? null : new Blob(current.chunks, { type: recorder.mimeType });
         current.chunks = [];
@@ -130,6 +131,15 @@ export function recordVoice(stream: MediaStream, onPart: (part: Blob) => void = 
         release();
         resolve(blob);
       };
+      recorder.onerror = () => {
+        // An unplugged microphone must not cost the words said before it.
+        if (current.bytes > 0) return finish();
+        cancelled = true;
+        detach();
+        release();
+        reject(new Error("The microphone stopped. Check its connection and try again."));
+      };
+      recorder.onstop = finish;
       recorder.start(1000);
     };
     /** The next part starts before the old one stops, so no sound is lost between them. */

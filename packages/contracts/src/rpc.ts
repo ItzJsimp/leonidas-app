@@ -771,6 +771,8 @@ import {
 } from "./voiceLogMemory.ts";
 import {
   ScribeCommandResult,
+  ScribeFailedTakes,
+  ScribeRetryInput,
   ScribeRewritePresets,
   ScribeRewriteTextInput,
   ScribeRewriteTextResult,
@@ -822,6 +824,8 @@ export const WS_METHODS = {
   scribeStop: "scribe.stop",
   scribeSetCapture: "scribe.setCapture",
   scribeRetry: "scribe.retry",
+  scribeListFailed: "scribe.listFailed",
+  scribeDeleteFailed: "scribe.deleteFailed",
   voiceLogMemoryReview: "voiceLogMemory.review",
   voiceLogMemoryApprove: "voiceLogMemory.approve",
   scribeListHistory: "scribe.listHistory",
@@ -4357,12 +4361,28 @@ const WsScribeSetCaptureRpc = defineWsRpc(WS_METHODS.scribeSetCapture, {
   error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
 });
 
-/** Run the newest failed take again. `not_found` when no take is saved. */
+/** Run a failed take again, the newest without an id. `not_found` when no take is saved. */
 const WsScribeRetryRpc = defineWsRpc(WS_METHODS.scribeRetry, {
   scope: AuthOrchestrationOperateScope,
   category: "scribe",
-  payload: Schema.Struct({}),
+  payload: ScribeRetryInput,
   success: ScribeCommandResult,
+  error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
+});
+
+const WsScribeListFailedRpc = defineWsRpc(WS_METHODS.scribeListFailed, {
+  scope: AuthOrchestrationReadScope,
+  category: "scribe",
+  payload: Schema.Struct({}),
+  success: ScribeFailedTakes,
+  error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
+});
+
+const WsScribeDeleteFailedRpc = defineWsRpc(WS_METHODS.scribeDeleteFailed, {
+  scope: AuthOrchestrationOperateScope,
+  category: "scribe",
+  payload: ScribeDeleteHistoryInput,
+  success: ScribeDeleteHistoryResult,
   error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
 });
 
@@ -5171,6 +5191,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsScribeStopRpc,
   WsScribeSetCaptureRpc,
   WsScribeRetryRpc,
+  WsScribeListFailedRpc,
+  WsScribeDeleteFailedRpc,
   WsScribeListRewritePresetsRpc,
   WsScribeRewriteTextRpc,
   WsVoiceLogMemoryReviewRpc,

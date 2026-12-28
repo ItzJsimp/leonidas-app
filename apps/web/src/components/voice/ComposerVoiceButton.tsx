@@ -33,6 +33,7 @@ import { VoiceSetup } from "./VoiceSetup";
 import { recordVoice, voiceAudioBase64 } from "./recordVoice";
 import { ScribePill } from "./ScribePill";
 import { describeVoiceFailure } from "./voiceErrors";
+import { claimUnfinishedTake, keepTake, type KeptTake } from "./takeVault";
 import { voiceTake, type VoiceTake } from "./voiceTake";
 import { Tip } from "~/components/twoState/Tip";
 
@@ -69,7 +70,10 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
   const [retainedText, setRetainedText] = useState("");
   const [seconds, setSeconds] = useState(0);
   /** A take that did not transcribe, kept for Retry until dismissed or replaced. */
-  const [failedTake, setFailedTake] = useState<VoiceTake | null>(null);
+  const [failedTake, setFailedTake] = useState<Pick<VoiceTake, "text"> | null>(null);
+  /** The saved audio of the take on screen, until its words are in the composer. */
+  const kept = useRef<KeptTake | null>(null);
+  const offering = useRef<AbortController | null>(null);
   const held = state !== "idle" || setup || discordSteps || Boolean(error || retainedText);
   useEffect(() => {
     onHoldChange?.(held);
@@ -145,7 +149,9 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
     active.current = true;
     return () => {
       active.current = false;
-      recording.current?.cancel();
+      // Not `cancel`: the user left in the middle of a take, and the next composer offers it.
+      recording.current?.stop();
+      if (!recording.current) kept.current?.release();
     };
   }, []);
   useEffect(() => {
@@ -165,8 +171,51 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
     if (isVoiceError(failure) && failure.reason === "empty_audio") return "";
     throw failure;
   };
+  const transcribePartRef = useRef(transcribePart);
+  useEffect(() => {
+    transcribePartRef.current = transcribePart;
+  });
+  /** The words are safe, or the user does not want them. */
+  const forgetTake = () => {
+    void kept.current?.discard();
+    kept.current = null;
+    offerUnfinished();
+  };
+  /** Shows a take that a closed page, a lost connection or a chat switch left behind. */
+  const offerUnfinished = () => {
+    offering.current?.abort();
+    const abort = new AbortController();
+    offering.current = abort;
+    void claimUnfinishedTake(abort.signal)
+      .then((found) => {
+        if (!found) return;
+        if (abort.signal.aborted || busy.current || kept.current) return found.release();
+        kept.current = found;
+        let take: VoiceTake | null = null;
+        setFailedTake({
+          // Nothing is sent before the user asks for it.
+          text: () => {
+            if (!take) {
+              take = voiceTake((part) => transcribePartRef.current(part));
+              found.parts.forEach(take.add);
+            }
+            return take.text();
+          },
+        });
+        setError("Your last dictation did not finish. The audio is saved.");
+      })
+      .catch(() => {});
+  };
+  const offerRef = useRef(offerUnfinished);
+  useEffect(() => {
+    offerRef.current = offerUnfinished;
+  });
+  useEffect(() => {
+    offerRef.current();
+    return () => offering.current?.abort();
+  }, []);
   /** Resolves true when the words reached the composer. A failure keeps the audio. */
-  const write = async (take: VoiceTake) => {
+  const write = async (take: Pick<VoiceTake, "text">) => {
     setState("writing");
     let text: string;
     try {
@@ -177,8 +226,14 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
     }
     if (!active.current) return false;
     setFailedTake(null);
-    if (!text) throw new VoiceError({ reason: "empty_audio" });
-    if (insert.current(`${text} `)) return true;
+    if (!text) {
+      forgetTake();
+      throw new VoiceError({ reason: "empty_audio" });
+    }
+    if (insert.current(`${text} `)) {
+      forgetTake();
+      return true;
+    }
     setRetainedText(text);
     return false;
   };
@@ -239,7 +294,11 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
         return;
       }
       const take = voiceTake(transcribePart);
-      const session = recordVoice(stream, take.add);
+      // An older failed take stays saved. It comes back after this one.
+      kept.current?.release();
+      const audio = keepTake();
+      kept.current = audio;
+      const session = recordVoice(stream, take.add, audio.save);
       recording.current = session;
       opening.current = false;
       if (pendingEnd.current) session[pendingEnd.current]();
@@ -253,7 +312,8 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
       });
       const blob = await session.result;
       recording.current = null;
-      if (!blob || !active.current) return;
+      if (!active.current) return audio.release();
+      if (!blob) return forgetTake();
       take.add(blob);
       pasted = await write(take);
     } catch (failure) {
@@ -263,6 +323,7 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
       opening.current = false;
       pendingEnd.current = null;
       if (active.current) settle(pasted);
+      else kept.current?.release();
       // Releases the Discord mute key at once when setup, the mic or the transcription failed.
       if (viaGlobal) void window.desktopBridge?.dictationEnded?.();
     }
@@ -371,7 +432,9 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
                   type="button"
                   size="sm"
                   onClick={() => {
-                    if (onText(`${retainedText} `)) setRetainedText("");
+                    if (!onText(`${retainedText} `)) return;
+                    setRetainedText("");
+                    forgetTake();
                   }}
                 >
                   Insert text
@@ -391,6 +454,7 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
                 setError("");
                 setRetainedText("");
                 setFailedTake(null);
+                forgetTake();
               }}
             >
               Dismiss

@@ -22,6 +22,8 @@ export interface MockScribeEngineOptions {
   demoSeconds?: number;
   seed?: number;
   historyCount?: number;
+  /** Seed this many takes that wait for a retry (contract v1.12). */
+  failedTakes?: number;
   pingMs?: number;
   processingMs?: number;
 }
@@ -263,6 +265,16 @@ export async function startMockScribeEngine(
   const history: HistoryItem[] = options.empty
     ? []
     : buildHistory(seed, options.historyCount ?? 200);
+  const failed = Array.from({ length: options.failedTakes ?? 0 }, (_, index) => {
+    const at = DateTime.subtract(DateTime.nowUnsafe(), { minutes: 5 + index * 95 });
+    const durationMs = 64_460 - index * 20_000;
+    return {
+      id: `${DateTime.toEpochMillis(at)}-${durationMs}`,
+      at: DateTime.formatIso(at),
+      durationMs,
+      private: index === 1,
+    };
+  });
   const liveRng = mulberry32(seed ^ 0x9e3779b9);
   let nextLiveId = history.length + 1;
 
@@ -464,10 +476,28 @@ export async function startMockScribeEngine(
       return send(res, 200, { state });
     }
     if (path === "/v1/retry") {
-      // The mock never fails a take, so it has nothing saved to retry.
       if (!allow("POST")) return;
+      const body = await readJson(req);
+      if (body === null) return fail(res, 400, "bad_request");
+      const index = failed.findIndex((take) => body.id === undefined || take.id === body.id);
       if (state !== "ready") return fail(res, 409, "invalid_state");
-      return fail(res, 404, "nothing_to_retry");
+      if (index < 0) return fail(res, 404, "nothing_to_retry");
+      failed.splice(index, 1);
+      currentMode = "toggle";
+      stopDictation(false);
+      return send(res, 200, { state });
+    }
+    if (path === "/v1/failed") {
+      if (!allow("GET")) return;
+      return send(res, 200, { items: failed });
+    }
+    if (path.startsWith("/v1/failed/")) {
+      if (!allow("DELETE")) return;
+      const id = decodeURIComponent(path.slice("/v1/failed/".length));
+      const index = failed.findIndex((take) => take.id === id);
+      if (index < 0) return fail(res, 404, "not_found");
+      failed.splice(index, 1);
+      return send(res, 200, { deleted: true });
     }
     // Contract v1.10: a take from a phone and the rewrite presets.
     if (path === "/v1/dictate") {
@@ -706,6 +736,7 @@ function parseArgs(argv: string[]): MockScribeEngineOptions {
     if (arg === "--empty") out.empty = true;
     else if (arg === "--port") out.port = Number(argv[++i]);
     else if (arg === "--seed") out.seed = Number(argv[++i]);
+    else if (arg === "--failed-takes") out.failedTakes = Number(argv[++i]);
     else if (arg === "--demo") out.demoSeconds = Number(argv[++i]);
     else if (arg === "--fail") {
       const value = argv[++i];

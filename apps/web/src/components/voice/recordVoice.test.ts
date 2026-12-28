@@ -144,3 +144,17 @@ it("keeps the screen awake, and keeps the audio when a phone hides the page", as
   expect(release).toHaveBeenCalledOnce();
   expect(remove).toHaveBeenCalledOnce();
 });
+it("hands over each chunk at once, and keeps the audio when the microphone fails", async () => {
+  vi.stubGlobal("MediaRecorder", Recorder);
+  const chunks: Array<[number, Blob]> = [];
+  const session = recordVoice(
+    { getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream,
+    () => {},
+    (part, chunk) => chunks.push([part, chunk]),
+  );
+  const first = new Blob(["first second"]);
+  Recorder.current.ondataavailable?.({ data: first });
+  expect(chunks).toEqual([[0, first]]);
+  Recorder.current.onerror?.();
+  expect(await (await session.result)?.text()).toBe("first second");
+});

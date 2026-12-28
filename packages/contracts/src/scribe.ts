@@ -122,6 +122,25 @@ export type ScribeStopInput = typeof ScribeStopInput.Type;
 export const ScribeCommandResult = Schema.Struct({ state: ScribeEngineState });
 export type ScribeCommandResult = typeof ScribeCommandResult.Type;
 
+/** v1.12: one take whose text is not saved yet (`GET /v1/failed`). Its audio waits for a retry. */
+export const ScribeFailedTake = Schema.Struct({
+  id: Schema.String,
+  /** When the recording started. */
+  at: Schema.String,
+  durationMs: Schema.Number,
+  private: Schema.Boolean,
+});
+export type ScribeFailedTake = typeof ScribeFailedTake.Type;
+
+export const ScribeFailedTakes = Schema.Struct({ items: Schema.Array(ScribeFailedTake) });
+export type ScribeFailedTakes = typeof ScribeFailedTakes.Type;
+
+/** No id: the newest failed take. */
+export const ScribeRetryInput = Schema.Struct({
+  id: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+});
+export type ScribeRetryInput = typeof ScribeRetryInput.Type;
+
 export const ScribeListHistoryInput = Schema.Struct({
   limit: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
   before: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
