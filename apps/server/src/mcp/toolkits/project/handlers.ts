@@ -22,7 +22,7 @@ function projectFailure(error: Project.ProjectServiceError) {
         ? "The workspace is already registered to a project. shareFolder:true makes a second one there."
         : error._tag === "ProjectStartInError"
           ? error.message
-          : "The project is not empty; force=true is required to delete it.";
+          : "The project is not empty. force=true is required to delete it.";
   return new OrchestratorMcpFailure({ code: "invalid_request", message });
 }
 
@@ -75,7 +75,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
+              "scratch:true picks its own project and folder. Omit projectId and workspaceStrategy.",
           });
         const projectId =
           input.scratch === true
@@ -222,7 +222,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with leo_project_update.",
+              "A project started from its title takes only a title. Set scripts or defaultModelSelection afterwards with leo_project_update.",
           });
         const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const created = yield* folders

@@ -54,7 +54,7 @@ export function goalWorkPrompt(goal: ThreadGoal): string {
   return [
     `Work toward this goal: ${goal.condition}`,
     goal.lastReason ? `Latest check: ${goal.lastReason}` : "",
-    "Continue remaining executable work after an individual tool rejection. Save a concrete external blocker once and complete independent work. Report human-only checks as pending, with evidence; do not invent success.",
+    "Continue remaining executable work after an individual tool rejection. Save a concrete external blocker once and complete independent work. Report human-only checks as pending, with evidence. Do not invent success.",
   ]
     .filter(Boolean)
     .join("\n\n");

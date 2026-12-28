@@ -50,7 +50,7 @@ const approvalWakeCopy = (
       return {
         outcome: "cancelled",
         summary: `Denied ${approval.subagent} on ${approval.model}`,
-        text: `The user denied the pending ${target} spawn. Do not retry it; continue without this subagent or ask the user how to proceed.`,
+        text: `The user denied the pending ${target} spawn. Do not retry it. Continue without this subagent or ask the user how to proceed.`,
       };
     case "redirect":
       return {

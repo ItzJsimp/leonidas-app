@@ -126,7 +126,7 @@ export const OrchestratorMcpTarget = Schema.Struct({
   options: Schema.optional(
     OrchestratorMcpTargetOptions.annotate({
       description:
-        "Model options from orchestrator_capabilities. For the same provider instance and model, overrides individual inherited values; [] or {} clears them. Claude: {effort: 'max', fastMode: true}; Codex: {reasoningEffort: 'max', serviceTier: 'priority'}. Only use options advertised by the selected model.",
+        "Model options from orchestrator_capabilities. For the same provider instance and model, overrides individual inherited values. [] or {} clears them. Claude: {effort: 'max', fastMode: true}; Codex: {reasoningEffort: 'max', serviceTier: 'priority'}. Only use options advertised by the selected model.",
     }),
   ),
 });
@@ -196,7 +196,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   context: Schema.optional(
     Schema.Literals(["auto", "raw", "full"]).annotate({
       description:
-        "What the child loads at start. 'raw': only your message, no instruction files, no skills; it can Read files when it needs them. 'full': the normal start with the project's instruction files. Default 'auto': full for a worktree child, an implementation role or a named subagent, raw otherwise. Put everything the child needs in `task`. A raw child that lacks context replies `NEEDS_CONTEXT:`; start it again with 'full'.",
+        "What the child loads at start. 'raw': only your message, no instruction files, no skills. It can Read files when it needs them. 'full': the normal start with the project's instruction files. Default 'auto': full for a worktree child, an implementation role or a named subagent, raw otherwise. Put everything the child needs in `task`. A raw child that lacks context replies `NEEDS_CONTEXT:`. Start it again with 'full'.",
     }),
   ),
   tools: Schema.optional(
@@ -244,7 +244,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   runtimeMode: Schema.optional(
     OrchestratorMcpRuntimeMode.annotate({
       description:
-        "Defaults to inherit; omit it unless the user asks for a supervised child. A narrower mode is not a read-only switch: on most providers, approval-required and auto-accept-edits pause the child at each action that needs approval until a person approves it in the child's thread, which this thread cannot do. To limit what the child does, say so in the task. A mode ranked above this thread's is rejected; that ranking does not promise the child's provider permissions are narrower than this thread's.",
+        "Defaults to inherit. Omit it unless the user asks for a supervised child. A narrower mode is not a read-only switch: on most providers, approval-required and auto-accept-edits pause the child at each action that needs approval until a person approves it in the child's thread, which this thread cannot do. To limit what the child does, say so in the task. A mode ranked above this thread's is rejected. That ranking does not promise the child's provider permissions are narrower than this thread's.",
     }),
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
@@ -304,13 +304,13 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:
-      "Blocking question ends mode=wait. Pass threadId=childThreadId to t3_pending_request_list, t3_pending_request_read (with requestId) and t3_pending_request_respond, or ask the user; the task's completion still wakes this thread.",
+      "Blocking question ends mode=wait. Pass threadId=childThreadId to t3_pending_request_list, t3_pending_request_read (with requestId) and t3_pending_request_respond, or ask the user. The task's completion still wakes this thread.",
   }),
   pendingApproval: Schema.NullOr(
     Schema.Struct({ requestId: RuntimeRequestId, kind: ProviderRequestKind, runId: RunId }),
   ).annotate({
     description:
-      "Identity of the oldest pending live approval for this task's own unfinished work, or null. Ends mode=wait without cancelling the child; completion still wakes this thread. This grants no approval authority. Read the fresh full request in childThreadId before responding: the record can outlive its provider callback. Decisions remain with the child's existing approval holder; pending request tools answer questions only.",
+      "Identity of the oldest pending live approval for this task's own unfinished work, or null. Ends mode=wait without cancelling the child. Completion still wakes this thread. This grants no approval authority. Read the fresh full request in childThreadId before responding: the record can outlive its provider callback. Decisions remain with the child's existing approval holder. Pending request tools answer questions only.",
   }),
   waitTimedOut: Schema.Boolean.annotate({
     description: "True only on the timed-out wait call. The child keeps running.",
@@ -697,7 +697,7 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
   schedule: OrchestratorMcpSchedule,
   title: Schema.optional(OrchestratorMcpTitle),
   enabled: Schema.optional(
-    Schema.Boolean.annotate({ description: "Whether the schedule starts enabled; defaults true." }),
+    Schema.Boolean.annotate({ description: "Whether the schedule starts enabled. Defaults true." }),
   ),
   bindToCurrentThread: Schema.optional(
     Schema.Boolean.annotate({
@@ -969,7 +969,7 @@ export type OrchestratorMcpBoardTaskRow = typeof OrchestratorMcpBoardTaskRow.Typ
 export const OrchestratorMcpBoardTaskListResult = Schema.Struct({
   member: Schema.String.annotate({ description: "The current user's name on the board." }),
   total: Schema.Number.annotate({
-    description: "How many tasks match; tasks holds at most limit of them.",
+    description: "How many tasks match. tasks holds at most limit of them.",
   }),
   tasks: Schema.Array(OrchestratorMcpBoardTaskRow),
 });

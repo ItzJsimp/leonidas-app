@@ -43,11 +43,11 @@ export function agentDeviceQuickStart(
   const platformNotes = cloud
     ? "This is an EAS Simulator session in the cloud. It bills the Expo account per minute until it stops, so call device_close with shutdown: true when you are done. It starts with no apps installed: install-from-source <url> installs a build from a URL (iOS needs a .tar.gz containing a .app), and install uploads one from this machine."
     : device.platform === "ios"
-      ? "First use builds an XCTest runner and can take a couple of minutes; later commands are fast."
+      ? "First use builds an XCTest runner and can take a couple of minutes. Later commands are fast."
       : "The Android snapshot helper installs itself on first use.";
   return [
     `The user is watching ${device.name} (${device.version}) in the Device panel.`,
-    `Drive it with ${executable}. Use this exact executable path; login shells may reset PATH. Always pass ${target}.`,
+    `Drive it with ${executable}. Use this exact executable path. Login shells may reset PATH. Always pass ${target}.`,
     "Typical loop:",
     `  ${executable} open <bundle-or-package-id> ${target}     # or: open <app> <deep-link-url>`,
     `  ${executable} snapshot -i ${target}                     # accessibility tree with @eN refs`,
@@ -58,7 +58,7 @@ export function agentDeviceQuickStart(
     `Prefer snapshot refs over coordinates. Run ${executable} help for workflow guides and ${executable} <command> --help for flags.`,
     "Prefer agent-device for driving this device. simctl, adb, and xcrun remain available for anything it does not cover.",
     "For remote hosts, arrange builds, app installation, and any Metro reverse forwarding yourself. Leonidas provides discovery, streaming, and control only.",
-    "Keep the returned --config and --session flags on every command. Other hosts can be used concurrently; opening one does not switch these commands.",
+    "Keep the returned --config and --session flags on every command. Other hosts can be used concurrently. Opening one does not switch these commands.",
     platformNotes,
   ].join("\n");
 }
@@ -106,7 +106,7 @@ const pickDevice = Effect.fn("handlers.pickDevice")(function* (
   const platforms = new Set(candidates.map((device) => device.platform));
   if (input.platform === undefined && platforms.size > 1) {
     return yield* new DeviceToolUnavailableError({
-      reason: "Both iOS and Android devices are available; pass platform or deviceId.",
+      reason: "Both iOS and Android devices are available. Pass platform or deviceId.",
     });
   }
   return candidates.find((device) => device.booted) ?? candidates[0]!;

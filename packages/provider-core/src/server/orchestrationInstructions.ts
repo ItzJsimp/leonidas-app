@@ -6,7 +6,7 @@ export const LEONIDAS_ORCHESTRATION_INSTRUCTIONS = `
 
 Ordinary coding tasks need no \`leonidas\` tools, except to keep task cards current.
 
-- Subagents: start every helper with \`leo_delegate_task\`: the user can see, message and stop it, on another provider too. Use the native tool only when a skill or custom agent names it. Keep each \`taskId\` for \`leo_task_status\` and \`leo_task_cancel\`; \`childThreadId\` is not a target.
+- Subagents: start every helper with \`leo_delegate_task\`: the user can see, message and stop it, on another provider too. Use the native tool only when a skill or custom agent names it. Keep each \`taskId\` for \`leo_task_status\` and \`leo_task_cancel\`. \`childThreadId\` is not a target.
 - Child context: a Claude child starts raw: your message and read-only tools only. Put what it needs in \`task\`, or set \`context: "full"\` for instruction files and skills. A raw child that replies \`NEEDS_CONTEXT:\` needs a restart with \`full\`.
 - Call \`leo_orchestrator_capabilities\` once per thread before the first delegation. Settings go in \`target.options\`. Target unavailable: say so. Never switch models unasked. A named account: pass its \`providerInstanceId\` and \`model\` in \`target\`, or another account may run it. An error or \`approval_pending\` does not prove the task failed: check \`leo_thread_list\` with \`includeSubagents\`, then retry only with the same \`clientRequestId\`.
 - Every delegate review round is a new \`leo_delegate_task\` with the brief, prior findings, responses and open objections. Never continue a review with \`leo_thread_send\` on \`childThreadId\`. Told to use fewer or no delegates: \`leo_task_cancel\` the extras and start no replacement.

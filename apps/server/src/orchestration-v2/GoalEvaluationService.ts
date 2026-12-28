@@ -140,7 +140,7 @@ const make = Effect.gen(function* () {
             yield* complete({
               result: {
                 verdict: "unmet",
-                reason: "Transient provider failure; retry remaining executable work.",
+                reason: "Transient provider failure. Retry remaining executable work.",
                 evidence: "",
               },
               tokensUsed,
@@ -170,7 +170,7 @@ const make = Effect.gen(function* () {
             ))
         ) {
           yield* complete({
-            pauseReason: "Token usage is unavailable; the budget cannot be enforced.",
+            pauseReason: "Token usage is unavailable. The budget cannot be enforced.",
             madeProgress,
           });
           return;
@@ -198,9 +198,7 @@ const make = Effect.gen(function* () {
           yield* complete({
             result: {
               verdict: passed ? "met" : "unmet",
-              reason: passed
-                ? "Approved check exited successfully."
-                : "Approved check failed or timed out.",
+              reason: passed ? "Approved check passed." : "Approved check failed or timed out.",
               evidence: passed ? "Check exit code: 0" : "Check exit code: nonzero",
             },
             tokensUsed,

@@ -84,7 +84,7 @@ export function expandSkills(
   });
 
   return [
-    "The request mentions skills. A <skill name=\"x\"/> marker sits exactly where the user named that skill; the text after a marker up to the next marker is that skill's arguments. Follow every skill's instructions below.",
+    "The request mentions skills. A <skill name=\"x\"/> marker sits exactly where the user named that skill. The text after a marker up to the next marker is that skill's arguments. Follow every skill's instructions below.",
     `<request>\n${request.trim()}\n</request>`,
     ...instructions,
   ].join("\n\n");
