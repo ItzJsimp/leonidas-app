@@ -4,6 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { ArrowLeftIcon, ArrowUpRightIcon } from "lucide-react";
+import { APP_VERSION_LABEL } from "../../branding";
+import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -71,6 +73,8 @@ function ReleaseDate({ publishedAt }: { readonly publishedAt: string }) {
 /** Load notes only when opened, with bounded pages and a retry for network failures. */
 function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
   const [selected, setSelected] = useState<ReleaseHistoryEntry | null>(null);
+  // The desktop app knows its own version. A browser shows the version of the page it loaded.
+  const installed = useDesktopUpdateState()?.currentVersion ?? APP_VERSION_LABEL;
   const panelRef = useRef<HTMLDivElement>(null);
   const feedScroll = useRef(0);
   const selectedVersion = useRef<string | null>(null);
@@ -155,7 +159,7 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
                 Version {selected.version} · <ReleaseDate publishedAt={selected.publishedAt} />
               </>
             ) : (
-              "See what is new and what we fixed in each update."
+              `You have version ${installed}. See what is new and what we fixed in each update.`
             )}
           </DialogDescription>
         </DialogHeader>
@@ -181,6 +185,9 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
                           }
                         >
                           {entry.version}
+                          {entry.version === installed ? (
+                            <span className="text-3xs">Installed</span>
+                          ) : null}
                         </TooltipTrigger>
                         <TooltipPopup>Read version {entry.version}</TooltipPopup>
                       </Tooltip>
@@ -223,6 +230,9 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
                         <span className="font-medium tabular-nums">Version {entry.version}</span>
                         {index === 0 ? (
                           <span className="font-medium text-foreground">Latest</span>
+                        ) : null}
+                        {entry.version === installed ? (
+                          <span className="font-medium text-foreground">Installed</span>
                         ) : null}
                         <ReleaseDate publishedAt={entry.publishedAt} />
                       </div>

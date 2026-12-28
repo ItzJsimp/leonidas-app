@@ -389,10 +389,10 @@ const startup = Effect.gen(function* () {
   const pool = yield* DesktopBackendPool.DesktopBackendPool;
 
   if (environment.isPackaged && environment.platform === "win32") {
-    // This process holds the single instance lock, so no local app runs yet: start it and step aside.
+    // This process holds the single instance lock: if another build must run, start it and step aside.
     const localApp = takeLocalAppHandover(environment.stateDir, environment.appVersion);
     if (localApp !== null) {
-      yield* logStartupInfo("starting the local app build", { execPath: localApp });
+      yield* logStartupInfo("handing over to another app build", { execPath: localApp });
       yield* electronApp.relaunch({ execPath: localApp, args: process.argv.slice(1) });
       return yield* electronApp.exit(0);
     }

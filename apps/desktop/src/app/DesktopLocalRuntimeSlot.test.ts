@@ -141,6 +141,52 @@ describe("local app", () => {
     NodeFS.rmSync(state, { recursive: true, force: true });
   });
 
+  /** The installed app of `version`: only the parts of app.asar that hold package.json. */
+  const install = (state: string, version: string) => {
+    const installedExe = NodePath.join(state, "install", "Leonidas Code.exe");
+    const body = Buffer.from(JSON.stringify({ version }));
+    const index = Buffer.from(
+      JSON.stringify({ files: { "package.json": { offset: "0", size: body.length } } }),
+    );
+    const head = Buffer.alloc(16);
+    head.writeUInt32LE(index.length + 8, 4);
+    head.writeUInt32LE(index.length, 12);
+    NodeFS.mkdirSync(NodePath.join(state, "install", "resources"), { recursive: true });
+    NodeFS.writeFileSync(
+      NodePath.join(state, "install", "resources", "app.asar"),
+      Buffer.concat([head, index, body]),
+    );
+    const file = NodePath.join(state, "local-runtime", "app.json");
+    const app = JSON.parse(NodeFS.readFileSync(file, "utf8")) as Record<string, unknown>;
+    NodeFS.writeFileSync(file, JSON.stringify({ ...app, installedExe }));
+    return installedExe;
+  };
+
+  // The installer reopens the Start menu shortcut, which Electron points at a local app.
+  it("sends a local app that an official update passed back to the installed app", () => {
+    const { state, exe } = setup();
+    const installedExe = install(state, "1.0.1");
+    expect(takeLocalAppHandover(state, "1.0.0", exe)).toBe(installedExe);
+    expect(takeLocalAppHandover(state, "1.0.1", installedExe)).toBeNull();
+    install(state, "1.0.0");
+    expect(takeLocalAppHandover(state, "1.0.0", exe)).toBeNull();
+    NodeFS.rmSync(state, { recursive: true, force: true });
+  });
+
+  it("moves an older local app to the newest one", () => {
+    const { state, exe } = setup();
+    install(state, "1.0.0");
+    const older = NodePath.join(
+      state,
+      "local-runtime",
+      "apps",
+      "b".repeat(40),
+      "Leonidas Code.exe",
+    );
+    expect(takeLocalAppHandover(state, "1.0.0", older)).toBe(exe);
+    NodeFS.rmSync(state, { recursive: true, force: true });
+  });
+
   it("drops a local app whose last start never finished, and goes back to the installed app", () => {
     const { state, exe } = setup();
     markLocalAppStarting(state, true);

@@ -161,7 +161,10 @@ function UpdateDetailsDialog({
       <DialogPopup className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>What's new in Leonidas</DialogTitle>
-          <DialogDescription>{subtitle}</DialogDescription>
+          <DialogDescription>
+            {state ? `You have ${state.currentVersion} · ` : null}
+            {subtitle}
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel className="max-h-[60dvh]">
           {state?.localBuild ? (

@@ -20,6 +20,17 @@ export { shouldBundleCliDependency };
 
 // Stage-LocalRuntime.ps1 sets this. A release build never does.
 const isLocalBuild = process.env.LEONIDAS_LOCAL_BUILD === "1";
+// A release rewrites package.json before it builds. A local build cannot, because the checkout must stay
+// clean, so the number goes in here.
+const localVersion = isLocalBuild ? process.env.APP_VERSION?.trim() : undefined;
+const localVersionPlugin = {
+  name: "leonidas-local-version",
+  transform(code: string, id: string) {
+    if (!localVersion || !id.replaceAll("\\", "/").endsWith("apps/server/package.json"))
+      return null;
+    return JSON.stringify({ ...JSON.parse(code), version: localVersion });
+  },
+};
 const repoEnv = loadRepoEnv();
 const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(packageJson.version)
   ? "nightly"
@@ -86,7 +97,10 @@ export default mergeConfig(
       clean: true,
       ...(isLocalBuild
         ? {
-            plugins: [recordInputsPlugin(NodeURL.fileURLToPath(new URL("../..", import.meta.url)))],
+            plugins: [
+              recordInputsPlugin(NodeURL.fileURLToPath(new URL("../..", import.meta.url))),
+              localVersionPlugin,
+            ],
           }
         : {}),
       ...(packExecutable

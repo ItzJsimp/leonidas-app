@@ -187,7 +187,7 @@ describe("deriveAgentsRailStatus & deriveUpdateRailStatus", () => {
         noticeLevel: "all",
         versionLabel: "0.124.142",
       }),
-    ).toMatchObject({ tone: "update", label: "Update ready" });
+    ).toMatchObject({ tone: "update", label: "v0.124.142 · Update ready" });
 
     expect(
       deriveUpdateRailStatus({
