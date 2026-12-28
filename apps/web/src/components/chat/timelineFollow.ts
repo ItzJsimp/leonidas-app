@@ -2,7 +2,7 @@ import type { LegendListRef } from "@legendapp/list/react";
 import type { MessageId, RunId } from "@t3tools/contracts";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { Debouncer } from "@tanstack/react-pacer";
-import type { SetStateAction } from "react";
+import { type RefObject, type SetStateAction, useState } from "react";
 
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import type { ChatComposerHandle } from "./ChatComposer";
@@ -29,13 +29,13 @@ export interface TimelineAnchor {
 }
 
 export interface TimelineFollowPorts {
-  readonly list: () => LegendListRef | null;
-  readonly composer: () => Pick<
+  readonly list: RefObject<LegendListRef | null>;
+  readonly composer: RefObject<Pick<
     ChatComposerHandle,
     "collapseForTimelineScrollKey" | "restoreAfterTimelineReachedEnd"
-  > | null;
+  > | null>;
   /** The height the composer covers at the end of the timeline. */
-  readonly composerInset: () => number;
+  readonly composerInset: RefObject<number>;
   readonly showScrollToEnd: (show: boolean) => void;
   /**
    * LegendList's maintainScrollAtEnd re-pins on its own, so the timeline needs a
@@ -90,11 +90,11 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     ports.showScrollToEnd(false);
   };
 
-  const listIsAtEnd = () => resolveTimelineIsAtEnd(ports.list()?.getState());
+  const listIsAtEnd = () => resolveTimelineIsAtEnd(ports.list.current?.getState());
   const isAtLogicalEnd = () => listIsAtEnd() ?? atEnd;
   const contentOverflows = () =>
-    timelineContentOverflowsViewport(ports.list()?.getState(), {
-      composerInset: ports.composerInset(),
+    timelineContentOverflowsViewport(ports.list.current?.getState(), {
+      composerInset: ports.composerInset.current,
       anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET,
     });
 
@@ -121,11 +121,11 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     // imperative scroll cancels everything queued; targeting an item that
     // is not in the data makes the new request itself resolve without ever
     // scrolling, so this is a pure cancel.
-    void ports.list()?.scrollToItem({ item: SCROLL_CANCEL_SENTINEL, animated: false });
+    void ports.list.current?.scrollToItem({ item: SCROLL_CANCEL_SENTINEL, animated: false });
     // An already-started animated scroll (behavior: smooth) keeps running in
     // the browser regardless of the queue; a same-position instant write is
     // the only way to halt it where it is.
-    const scrollNode = ports.list()?.getScrollableNode() as
+    const scrollNode = ports.list.current?.getScrollableNode() as
       | { scrollTop?: number }
       | null
       | undefined;
@@ -158,7 +158,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     // The anchored end space must be gone before the scroll measures, or the
     // list lands short of the real end (#6519).
     requestAnimationFrame(() => {
-      void ports.list()?.scrollToEnd?.({ animated });
+      void ports.list.current?.scrollToEnd?.({ animated });
     });
   };
 
@@ -209,7 +209,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     const positionAnchor = (remainingAttempts: number) => {
       requestAnimationFrame(() => {
         if (positionedAnchor !== messageId) return;
-        const list = ports.list();
+        const list = ports.list.current;
         if (!list) {
           if (remainingAttempts > 0) positionAnchor(remainingAttempts - 1);
           return;
@@ -240,7 +240,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
 
   const anchorSizeChanged = (messageId: MessageId) => {
     if (settledAnchor !== messageId || followGeneration === userScrollGeneration) return;
-    const offset = ports.list()?.getState().scroll;
+    const offset = ports.list.current?.getState().scroll;
     if (offset === undefined) return;
     pendingRestore ??= { messageId, offset, userScrollGeneration };
     if (restoreFrame !== null) return;
@@ -254,7 +254,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
         pending.userScrollGeneration !== userScrollGeneration
       )
         return;
-      const list = ports.list();
+      const list = ports.list.current;
       const currentOffset = list?.getState().scroll;
       if (typeof currentOffset === "number" && Math.abs(currentOffset - pending.offset) <= 2) {
         void list?.scrollToOffset({ offset: pending.offset, animated: false });
@@ -270,7 +270,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     if (atEnd === isAtEnd) return;
     atEnd = isAtEnd;
     if (isAtEnd) {
-      if (intent === "toward-end") ports.composer()?.restoreAfterTimelineReachedEnd();
+      if (intent === "toward-end") ports.composer.current?.restoreAfterTimelineReachedEnd();
       mode = "following-end";
       followGeneration = userScrollGeneration;
       ports.setLiveFollow(true);
@@ -289,7 +289,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
 
   const pageScrollStarted = (key: PageScrollKey) => {
     intent = key === "PageUp" ? "away-from-end" : "toward-end";
-    ports.composer()?.collapseForTimelineScrollKey(key);
+    ports.composer.current?.collapseForTimelineScrollKey(key);
     if ((key === "PageUp" && contentOverflows()) || !isAtLogicalEnd()) userNavigated();
   };
 
@@ -311,7 +311,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
       if (event.ctrlKey || !isTimelineScrollTarget(event.target, scrollNode, event.deltaY)) return;
       if (event.deltaY > 0) {
         intent = "toward-end";
-        if (atEnd) ports.composer()?.restoreAfterTimelineReachedEnd();
+        if (atEnd) ports.composer.current?.restoreAfterTimelineReachedEnd();
       } else if (event.deltaY < 0) {
         intent = "away-from-end";
         if (contentOverflows()) userNavigated();
@@ -364,14 +364,14 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
         intent = "away-from-end";
         if (contentOverflows()) {
           userNavigated();
-          ports.composer()?.collapseForTimelineScrollKey(event.key);
+          ports.composer.current?.collapseForTimelineScrollKey(event.key);
         }
         return;
       }
       intent = "toward-end";
       if (viewportIsAwayFromEnd()) userNavigated();
-      ports.composer()?.collapseForTimelineScrollKey(event.key);
-      if (isAtLogicalEnd()) ports.composer()?.restoreAfterTimelineReachedEnd();
+      ports.composer.current?.collapseForTimelineScrollKey(event.key);
+      if (isAtLogicalEnd()) ports.composer.current?.restoreAfterTimelineReachedEnd();
     };
     scrollNode.addEventListener("wheel", handleWheel, { passive: true });
     scrollNode.addEventListener("touchmove", handleTouchMove, { passive: true });
@@ -392,7 +392,7 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     const tryAttach = (remainingAttempts: number) => {
       frame = requestAnimationFrame(() => {
         frame = null;
-        const scrollNode = ports.list()?.getScrollableNode();
+        const scrollNode = ports.list.current?.getScrollableNode();
         if (scrollNode) removeListeners = listenTo(scrollNode, view);
         // The list may not have mounted on the first frame after a thread
         // switch. Without a retry the opt-out listeners never attach and
@@ -422,4 +422,10 @@ export function createTimelineFollow(ports: TimelineFollowPorts) {
     anchorSizeChanged,
     isAtEndChanged,
   };
+}
+
+/** One timeline follow for the life of the chat view. */
+export function useTimelineFollow(ports: TimelineFollowPorts) {
+  const [follow] = useState(() => createTimelineFollow(ports));
+  return follow;
 }

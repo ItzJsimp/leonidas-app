@@ -37,9 +37,9 @@ function setup() {
     anchor: { threadKey: "thread", messageId: null } as TimelineAnchor,
   };
   const follow = createTimelineFollow({
-    list: () => list as unknown as LegendListRef,
-    composer: () => composer,
-    composerInset: () => 0,
+    list: { current: list as unknown as LegendListRef },
+    composer: { current: composer },
+    composerInset: { current: 0 },
     showScrollToEnd: (show) => (shown.button = show),
     setLiveFollow: (value) => (shown.following = value),
     setAnchor: (next) => (shown.anchor = typeof next === "function" ? next(shown.anchor) : next),

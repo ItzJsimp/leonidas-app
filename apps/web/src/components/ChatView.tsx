@@ -438,7 +438,7 @@ import { useComposerContextSlice } from "./chat/composerContextSlice";
 import type { ComposerAttachmentSlice } from "./chat/composerAttachments";
 import type { ComposerLayoutSlice } from "./chat/composerLayout";
 import { createPageScrollController, type PageScrollKey } from "./chat/pageScrollController";
-import { createTimelineFollow, type TimelineAnchor } from "./chat/timelineFollow";
+import { type TimelineAnchor, useTimelineFollow } from "./chat/timelineFollow";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
 import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { DraftStarters } from "./chat/DraftStarters";
@@ -1592,16 +1592,14 @@ export default function ChatView(props: ChatViewProps) {
     messageId: null,
   });
   const [timelineLiveFollowEnabled, setTimelineLiveFollowEnabled] = useState(true);
-  const [timelineFollow] = useState(() =>
-    createTimelineFollow({
-      list: () => legendListRef.current,
-      composer: () => composerRef.current,
-      composerInset: () => composerTimelineInsetRef.current,
-      showScrollToEnd: setShowScrollToBottom,
-      setLiveFollow: setTimelineLiveFollowEnabled,
-      setAnchor: setTimelineAnchor,
-    }),
-  );
+  const timelineFollow = useTimelineFollow({
+    list: legendListRef,
+    composer: composerRef,
+    composerInset: composerTimelineInsetRef,
+    showScrollToEnd: setShowScrollToBottom,
+    setLiveFollow: setTimelineLiveFollowEnabled,
+    setAnchor: setTimelineAnchor,
+  });
   if (timelineAnchor.threadKey !== activeThreadKey) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
@@ -5972,7 +5970,7 @@ export default function ChatView(props: ChatViewProps) {
         pageScrollControllerRef.current = null;
       }
     };
-  }, [composerOverlayElement]);
+  }, [composerOverlayElement, timelineFollow]);
   const onComposerPageScrollKeyDown = useCallback((key: PageScrollKey) => {
     pageScrollControllerRef.current?.handleKeyDown(key);
   }, []);
