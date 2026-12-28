@@ -275,6 +275,10 @@ export function createOpenRouterSource(options: OpenRouterOptions): OpenRouterSo
         usage?: { cost?: number };
       };
       const first = json.data?.[0];
+      // The bill is real once the image exists, so record it before a download or format check fails.
+      const billed = typeof json.usage?.cost === "number" ? json.usage.cost : null;
+      const cost = billed ?? estimate;
+      if (billed !== null || first) options.ledger.record(cost);
       if (!first) throw new Error("OpenRouter sent no image.");
       let bytes: Uint8Array;
       if (first.b64_json) bytes = Buffer.from(first.b64_json, "base64");
@@ -282,9 +286,6 @@ export function createOpenRouterSource(options: OpenRouterOptions): OpenRouterSo
         bytes = new Uint8Array(await (await call(first.url, { signal })).arrayBuffer());
       else throw new Error("OpenRouter sent no image.");
       if (!pngSize(bytes)) throw new Error("OpenRouter sent a picture that is not a PNG file.");
-      // The bill is real once the image exists, so record it before anything else can fail.
-      const cost = typeof json.usage?.cost === "number" ? json.usage.cost : estimate;
-      options.ledger.record(cost);
       hooks?.onProgress?.(1, 1);
       const size = pngSize(bytes)!;
       return {

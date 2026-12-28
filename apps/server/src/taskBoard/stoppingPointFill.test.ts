@@ -38,6 +38,22 @@ describe("stoppingPointFromReply", () => {
     expect(out.endsWith("Then run the tests.")).toBe(true);
     expect(out.startsWith("Old") || out.startsWith("Next")).toBe(true);
   });
+  it("leaves out the reply menu and keeps the user's own step", () => {
+    const reply = [
+      "### 🎯 TL;DR",
+      "⏭️ Next: You · review the PR",
+      "- The fix works.",
+      "### ❓ Input & Decisions Needed",
+      "- **A)** Continue: merge it *(Wins when: checks pass)*",
+      "- **B)** Wait *(Wins when: checks fail)*",
+      "➡️ **Recommended: A** · It is safe. **What flips it:** a failed check.",
+      "👤 Your move: open the PR",
+      '💬 Quick Replies: "Why A?" | "Show the diff"',
+    ].join("\n");
+    expect(stoppingPointFromReply(reply, "completed")).toBe(
+      "🎯 TL;DR ⏭️ Next: You · review the PR The fix works. 👤 Your move: open the PR",
+    );
+  });
   it("says so when the run did not complete", () => {
     expect(stoppingPointFromReply("Halfway.", "failed")).toBe("Run failed. Halfway.");
   });

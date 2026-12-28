@@ -43,6 +43,9 @@ import {
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
+/** The `detail` of a Git command that ran out of time. */
+export const GIT_COMMAND_TIMED_OUT = "Git command timed out.";
+
 export interface ExecuteGitInput {
   readonly operation: string;
   readonly cwd: string;

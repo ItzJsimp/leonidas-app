@@ -177,6 +177,9 @@ const withClaudeHeaders = (token: string, version: string) =>
 
 export const readClaudeResetCredits = Effect.fn("readClaudeResetCredits")(
   function* (configDir: string, version: string) {
+    if (claudeUsageRetryAt(configDir, yield* Clock.currentTimeMillis) !== undefined) {
+      return undefined;
+    }
     const token = yield* readAccessToken(configDir);
     if (!token) return undefined;
     const client = yield* HttpClient.HttpClient;
@@ -185,6 +188,7 @@ export const readClaudeResetCredits = Effect.fn("readClaudeResetCredits")(
         urlParams: { cedar_ember: "1", skip_spend: "1" },
       }).pipe(withClaudeHeaders(token, version)),
     );
+    if (yield* holdAfterRateLimit(configDir, response)) return undefined;
     const body = yield* HttpClientResponse.schemaBodyJson(UsageResponse)(
       yield* HttpClientResponse.filterStatusOk(response),
     );
@@ -240,6 +244,17 @@ export function claudeUsageRetryAt(configDir: string, now: number): string | und
   return DateTime.formatIso(DateTime.makeUnsafe(at));
 }
 
+/** True after a 429. Both usage reads share one endpoint, so the wait holds both. */
+const holdAfterRateLimit = Effect.fnUntraced(function* (
+  configDir: string,
+  response: HttpClientResponse.HttpClientResponse,
+) {
+  if (response.status !== 429) return false;
+  const now = yield* Clock.currentTimeMillis;
+  usageRetryAt.set(configDir, now + parseRetryAfterMs(response.headers["retry-after"], now));
+  return true;
+});
+
 /** A refresh the user asked for ignores the wait and asks the endpoint once more. */
 export function clearClaudeUsageRetry(configDir: string): void {
   usageRetryAt.delete(configDir);
@@ -265,11 +280,7 @@ export const readClaudeOauthUsage = Effect.fn("readClaudeOauthUsage")(
         urlParams: { skip_spend: "1" },
       }).pipe(withClaudeHeaders(token, version)),
     );
-    if (response.status === 429) {
-      const now = yield* Clock.currentTimeMillis;
-      usageRetryAt.set(configDir, now + parseRetryAfterMs(response.headers["retry-after"], now));
-      return undefined;
-    }
+    if (yield* holdAfterRateLimit(configDir, response)) return undefined;
     const body = yield* HttpClientResponse.schemaBodyJson(Schema.Unknown)(
       yield* HttpClientResponse.filterStatusOk(response),
     );

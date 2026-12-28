@@ -12,6 +12,9 @@ export function stoppingPointSetSince(task: Pick<TaskBoardTask, "history">, runS
   );
 }
 
+/** The reply menu: its heading, the options, the recommendation and the quick replies. */
+const MENU_LINE = /^[#>\-*\s]*(?:❓|➡️|💬|[A-Z]\)).*$/gmu;
+
 /**
  * The stopping point the app writes when the agent wrote none: the tail of the run's last reply,
  * where an agent leaves what is done and what is next. Markup is removed, and the cut starts at a
@@ -20,6 +23,7 @@ export function stoppingPointSetSince(task: Pick<TaskBoardTask, "history">, runS
 export function stoppingPointFromReply(reply: string | null | undefined, status: string) {
   const plain = (reply ?? "")
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(MENU_LINE, "")
     .replace(/^[#>\-*\s]+/gm, "")
     .replace(/[*`_]/g, "")
     .replace(/\s+/g, " ")

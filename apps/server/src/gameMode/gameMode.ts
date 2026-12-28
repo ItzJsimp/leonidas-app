@@ -126,12 +126,15 @@ export function parseStatus(stdout: string): GameModeStatus {
 
 /**
  * Reads and changes Game Mode through the shipped control script. A status read starts a
- * PowerShell process, so reads inside `ttlMs` share one answer. An action clears that answer.
+ * PowerShell process, so reads inside `ttlMs` share one answer. An action clears that answer, and
+ * its own answer is not held: the watcher reacts to the new mode a moment later.
  * A read that finds no watcher (and mode not `off`) starts one, so detection runs for every user.
  */
 export function makeGameModeRunner(run: Run = makeScriptRun(defaultGameModeDir()), ttlMs = 5_000) {
   let held: { at: number; value: GameModeStatus } | undefined;
   let lastStart = 0;
+  let acting: Promise<GameModeStatus> | undefined;
+  let lastAct: Promise<GameModeStatus> | undefined;
 
   const call = async (action: GameModeAction | "status" | "start"): Promise<GameModeStatus> => {
     // oxlint-disable-next-line t3code/no-global-process-runtime -- a plain async runner outside any Effect runtime.
@@ -150,21 +153,31 @@ export function makeGameModeRunner(run: Run = makeScriptRun(defaultGameModeDir()
         lastStart = Date.now();
         value = parseStatus(await run(ACTION_ARG.start));
       }
-      held = { at: Date.now(), value };
       return value;
     } catch (error) {
-      // Not held, so the next read retries at once.
-      held = undefined;
       return { ...UNKNOWN, error: error instanceof Error ? error.message : String(error) };
     }
   };
 
   return {
-    status: async (): Promise<GameModeStatus> =>
-      held && Date.now() - held.at < ttlMs ? held.value : call("status"),
+    status: async (): Promise<GameModeStatus> => {
+      if (acting) return acting;
+      if (held && Date.now() - held.at < ttlMs) return held.value;
+      const before = lastAct;
+      const value = await call("status");
+      // An action ran during this read, so the answer can show the state before it.
+      if (lastAct !== before) return lastAct!;
+      // An error is not held, so the next read retries at once.
+      held = value.error === null ? { at: Date.now(), value } : undefined;
+      return value;
+    },
     act: (action: GameModeAction): Promise<GameModeStatus> => {
       held = undefined;
-      return call(action);
+      const run = call(action).finally(() => {
+        if (acting === run) acting = undefined;
+      });
+      acting = lastAct = run;
+      return run;
     },
   };
 }

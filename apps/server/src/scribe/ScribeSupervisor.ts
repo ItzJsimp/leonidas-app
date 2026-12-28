@@ -4,6 +4,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -45,6 +46,8 @@ export interface SupervisorOptions {
   readonly startGrace?: Duration.Input;
 }
 
+const CRASH_OUTPUT_CHARS = 2_000;
+
 const UNMANAGED: ScribeEngineProcess = { status: "unmanaged", restarts: 0, lastRestartAt: null };
 
 export const makeWith = (options: SupervisorOptions) =>
@@ -79,6 +82,8 @@ export const makeWith = (options: SupervisorOptions) =>
       }
     });
 
+    let last: { stderr: string; exitCode: number | null } = { stderr: "", exitCode: null };
+
     const runOnce = Effect.scoped(
       Effect.gen(function* () {
         yield* publish("starting");
@@ -88,12 +93,30 @@ export const makeWith = (options: SupervisorOptions) =>
             shell: false,
             stdin: "ignore",
             stdout: "ignore",
-            stderr: "ignore",
+            stderr: "pipe",
           }),
+        );
+        // Always read, or a full pipe would block the engine. Only the end is kept.
+        const reader = yield* child.stderr.pipe(
+          Stream.decodeText(),
+          Stream.runForEach((text) =>
+            Effect.sync(() => {
+              last.stderr = (last.stderr + text).slice(-CRASH_OUTPUT_CHARS);
+            }),
+          ),
+          Effect.ignore,
+          Effect.forkScoped,
         );
         yield* publish("running");
         // Closing the scope kills the child, so a hung engine is killed here too.
-        yield* Effect.raceFirst(Effect.ignore(child.exitCode), unhealthy);
+        yield* Effect.raceFirst(
+          child.exitCode.pipe(
+            Effect.tap((code) => Effect.sync(() => (last.exitCode = code))),
+            Effect.andThen(Fiber.join(reader).pipe(Effect.timeoutOption("1 second"))),
+            Effect.ignore,
+          ),
+          unhealthy,
+        );
       }),
     );
 
@@ -107,11 +130,17 @@ export const makeWith = (options: SupervisorOptions) =>
           continue;
         }
         const startedAt = yield* Clock.currentTimeMillis;
+        last = { stderr: "", exitCode: null };
         yield* Effect.ignore(runOnce);
         const ranFor = (yield* Clock.currentTimeMillis) - startedAt;
         fastCrashes = ranFor < fastCrashMillis ? fastCrashes + 1 : 0;
         yield* publish("crashed");
-        yield* Effect.logWarning("Scribe engine exited; restarting", { ranFor, fastCrashes });
+        yield* Effect.logWarning("Scribe engine exited; restarting", {
+          ranFor,
+          fastCrashes,
+          exitCode: last.exitCode,
+          stderr: last.stderr.trim(),
+        });
         yield* Effect.sleep(
           fastCrashes >= maxFastCrashes
             ? (options.backoff ?? "30 seconds")

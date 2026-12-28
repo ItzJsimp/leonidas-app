@@ -377,6 +377,21 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
       }),
     );
 
+    it.effect("does not recheck a missing project folder for a minute", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const missingCwd = `${yield* makeTempDir}/missing`;
+        yield* resolver.resolvePath(missingCwd).pipe(Effect.flip);
+
+        yield* fileSystem.makeDirectory(missingCwd);
+        yield* TestClock.adjust(Duration.seconds(30));
+        yield* resolver.resolvePath(missingCwd).pipe(Effect.flip);
+        yield* TestClock.adjust(Duration.seconds(31));
+        expect(yield* resolver.resolvePath(missingCwd)).toBeNull();
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+
     it.effect("preserves non-missing candidate stat failures", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
