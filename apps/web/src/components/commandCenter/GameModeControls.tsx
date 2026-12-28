@@ -18,7 +18,7 @@ export const LEVELS: ReadonlyArray<{
   readonly label: string;
   readonly hint: string;
 }> = [
-  { level: "soft", label: "Soft", hint: "Leonidas keeps working, slower, while you play" },
+  { level: "soft", label: "Soft", hint: "Agents keep working and the game goes first" },
   { level: "strict", label: "Strict", hint: "Pauses agents, git and builds until the game closes" },
 ];
 
