@@ -91,6 +91,15 @@ function roundTrip(value: string) {
   return serializeEditorDoc(doc);
 }
 
+it.each([
+  "edit __init__.py",
+  "def __init__(self):",
+  "https://x.test/?__a__=1",
+  "_id_ and __dirname",
+])("keeps underscores in a draft as typed: %s", (value) => {
+  expect(roundTrip(value).value).toBe(value);
+});
+
 describe("editable math source", () => {
   it.each([
     "Area $x_i^2$ after",
@@ -1085,7 +1094,7 @@ describe("pasting into a path query", () => {
   );
 
   it("still styles the text after the path", () => {
-    const doc = paste("Open @", "src/__test__.tsx and **this**\n- [ ] then __that__");
+    const doc = paste("Open @", "src/__test__.tsx and **this**\n- [ ] then **that**");
     expect(boldText(doc)).toEqual(["this", "that"]);
     expect(doc.lastChild!.type.name).toBe("taskList");
     expect(serializeEditorDoc(doc).value).toBe(
@@ -1094,7 +1103,7 @@ describe("pasting into a path query", () => {
   });
 
   it("parses markdown after Escape dismisses the path query", () => {
-    const doc = paste("Open @", "__hello__ world", false);
+    const doc = paste("Open @", "**hello** world", false);
     expect(boldText(doc)).toEqual(["hello"]);
     expect(serializeEditorDoc(doc).value).toBe("Open @**hello** world");
   });
@@ -1106,9 +1115,9 @@ describe("pasting into a path query", () => {
   });
 
   it("parses markdown when the paste does not continue a path query", () => {
-    expect(boldText(paste("Open ", "src/__test__.tsx"))).toEqual(["test"]);
-    expect(boldText(paste("Open @a ", "__b__"))).toEqual(["b"]);
-    expect(boldText(paste("Open @", " __b__"))).toEqual(["b"]);
+    expect(boldText(paste("Open ", "a/**b**/c"))).toEqual(["b"]);
+    expect(boldText(paste("Open @a ", "**b**"))).toEqual(["b"]);
+    expect(boldText(paste("Open @", " **b**"))).toEqual(["b"]);
   });
 
   it("keeps a path literal after a partly styled query", () => {
@@ -1128,7 +1137,7 @@ describe("pasting into a path query", () => {
       paragraph.copy(paragraph.content.cut(0, paragraph.content.size - 1)),
     ]);
     expect(chipLast.firstChild!.lastChild!.type.name).toBe("composer-mention");
-    expect(boldText(paste(chipLast, "__b__"))).toEqual(["b"]);
+    expect(boldText(paste(chipLast, "**b**"))).toEqual(["b"]);
   });
 });
 

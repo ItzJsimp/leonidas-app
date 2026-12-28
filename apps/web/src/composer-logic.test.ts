@@ -327,6 +327,21 @@ describe("detectComposerTrigger", () => {
     });
   });
 
+  it.each(["$5", "$1,000", "$20k", "€5.", "$5?"])(
+    "does not open the skill menu for the amount %s",
+    (amount) => {
+      const text = `The budget is ${amount}`;
+      expect(detectComposerTrigger(text, text.length)).toBeNull();
+    },
+  );
+
+  it("still finds a skill whose name starts with a digit", () => {
+    expect(detectComposerTrigger("$3d-model", 9)).toMatchObject({
+      kind: "skill",
+      query: "3d-model",
+    });
+  });
+
   it.each(["$", "€", "£", "¥", "₹", "₩", "₿", "𑿝"])(
     "detects %sskill trigger at cursor",
     (prefix) => {

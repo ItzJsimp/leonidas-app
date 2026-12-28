@@ -15,6 +15,7 @@ describe("composer rich text markdown", () => {
     for (const text of [
       "plain text",
       "snake_case",
+      "edit __init__.py and _private_",
       "unmatched **",
       "** spaced **",
       "\\*literal\\*",

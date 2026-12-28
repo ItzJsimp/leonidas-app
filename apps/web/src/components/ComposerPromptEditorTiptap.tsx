@@ -15,8 +15,7 @@ import {
 } from "@tiptap/core";
 import { BotIcon } from "lucide-react";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { type Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { newlineInCode, splitBlockKeepMarks } from "@tiptap/pm/commands";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import {
@@ -77,6 +76,7 @@ import {
   convertBulletItemToTask,
   ComposerCodeExtension,
   ComposerItalicExtension,
+  ComposerStarterKit,
   ComposerTaskItemExtension,
   ComposerTaskListExtension,
   flatToMarkdown,
@@ -109,7 +109,6 @@ import { resolveDiffThemeName } from "~/lib/diffTheme";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
-import { readClipboardFiles } from "./chat/composerAttachmentFiles";
 import { SkillChipIcon } from "./chat/SkillInlineText";
 import { useSubagentMention } from "./subagents/useSubagentMention";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
@@ -880,7 +879,7 @@ const ComposerUndoGroupingExtension = Extension.create<
 // and so the editor options keep one extensions identity across renders.
 function createComposerExtensions(richText: boolean) {
   return [
-    StarterKit.configure({
+    ComposerStarterKit.configure({
       blockquote: false,
       bulletList: false,
       codeBlock: false,
@@ -1441,7 +1440,9 @@ function ComposerPromptEditorTiptapInner(
         },
         handlePaste: (view, event) => {
           const clipboardData = event.clipboardData;
-          if (!clipboardData || readClipboardFiles(clipboardData).length > 0) return false;
+          if (!clipboardData) return false;
+          // Files the composer did not claim, such as the picture of copied
+          // spreadsheet cells, do not stop the text beside them.
           const pastedText = clipboardData.getData("text/plain");
           if (!pastedText) return false;
           event.preventDefault();
@@ -1498,7 +1499,17 @@ function ComposerPromptEditorTiptapInner(
                     markAsClipboardEdit(tr, "paste");
                     return true;
                   })
-                  .insertContent(content)
+                  .command(({ tr, commands }) => {
+                    if (!Array.isArray(content) || content[0]?.type !== "paragraph") {
+                      return commands.insertContent(content);
+                    }
+                    // Open paragraph ends join the text around the caret;
+                    // `insertContent` would put every pasted line on its own.
+                    const blocks = content.map((block) => tr.doc.type.schema.nodeFromJSON(block));
+                    const openEnd = blocks.at(-1)?.type.name === "paragraph" ? 1 : 0;
+                    tr.replaceSelection(new Slice(Fragment.from(blocks), 1, openEnd));
+                    return true;
+                  })
                   .command(({ tr }) => {
                     // A paste ending in a rule leaves the rule selected, and
                     // the next keystroke would replace it. The caret goes to

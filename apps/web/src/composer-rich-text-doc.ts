@@ -11,15 +11,16 @@ import { Blockquote } from "@tiptap/extension-blockquote";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
-import { Italic, starInputRegex, starPasteRegex } from "@tiptap/extension-italic";
+import { Italic } from "@tiptap/extension-italic";
 import {
   type Command,
   type Editor,
+  Mark as TiptapMark,
   markInputRule,
-  markPasteRule,
   mergeAttributes,
 } from "@tiptap/core";
 import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
+import StarterKit from "@tiptap/starter-kit";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import {
@@ -135,16 +136,41 @@ export const ComposerCodeExtension = Code.extend({
 });
 
 /**
- * The composer writes italic as `*text*`, so it keeps only the `*` shortcuts.
- * Tiptap's `_text_` rules fire on the `_` in names like `node_modules` and
- * italicize back to an earlier `_build`, even one inside a code span.
+ * Tiptap's own rules also style `_` names such as `__init__` and spaced
+ * operators such as `5 * 3 * 2`, which rewrites the text the user typed. These
+ * take only `*` and `~~` that touch the styled text on both sides.
  */
+const STYLE_INPUT_REGEX: Record<string, RegExp> = {
+  bold: /(?:^|\s)(\*\*([^\s*](?:[^*]*[^\s*])?)\*\*)$/,
+  italic: /(?:^|\s)(\*([^\s*](?:[^*]*[^\s*])?)\*)$/,
+  strike: /(?:^|\s)(~~([^\s~](?:[^~]*[^\s~])?)~~)$/,
+};
+
 export const ComposerItalicExtension = Italic.extend({
   addInputRules() {
-    return [markInputRule({ find: starInputRegex, type: this.type })];
+    return [markInputRule({ find: STYLE_INPUT_REGEX.italic!, type: this.type })];
   },
+  // Pasted text is already parsed by `buildTiptapContent`.
   addPasteRules() {
-    return [markPasteRule({ find: starPasteRegex, type: this.type })];
+    return [];
+  },
+});
+
+/** StarterKit with the bold and strike shortcuts limited in the same way. */
+export const ComposerStarterKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      const find = STYLE_INPUT_REGEX[extension.name];
+      if (!find || !(extension instanceof TiptapMark)) return extension;
+      return extension.extend({
+        addInputRules() {
+          return [markInputRule({ find, type: this.type })];
+        },
+        addPasteRules() {
+          return [];
+        },
+      });
+    });
   },
 });
 

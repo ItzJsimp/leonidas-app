@@ -123,6 +123,23 @@ function typeText(editor: Editor, from: number, to: number, text: string) {
   }
 }
 
+async function pasteInto(
+  editor: Editor,
+  position: number,
+  data: { text: string; html?: string; files?: File[] },
+) {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", data.text);
+  if (data.html) clipboardData.setData("text/html", data.html);
+  for (const file of data.files ?? []) clipboardData.items.add(file);
+  await act(async () => {
+    editor.commands.setTextSelection(position);
+    editor.view.dom.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  });
+}
+
 function textWithMark(editor: Editor, name: string) {
   const text: string[] = [];
   editor.state.doc.descendants((node) => {
@@ -147,6 +164,58 @@ it.each([
   expect(serializeEditorDoc(editor.state.doc).value).toBe(`${value}_`);
   expect(textWithMark(editor, "italic")).toEqual([]);
   expect(textWithMark(editor, "code")).toEqual(code);
+});
+
+it.each(["use *.ts and *.js here", "5 * 3 * 2", "2 ** 3 ** 4", "a ~~ b ~~ c", "fix __init__ now"])(
+  "keeps typed and pasted text unchanged: %s",
+  async (text) => {
+    await using typed = await mountEditor("");
+    for (const char of text) {
+      await act(async () => {
+        const { from, to } = typed.editor.state.selection;
+        typeText(typed.editor, from, to, char);
+        // Input rules that insert text run in a timer.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    expect(serializeEditorDoc(typed.editor.state.doc).value).toBe(text);
+
+    await using pasted = await mountEditor("Try ");
+    await pasteInto(pasted.editor, pasted.editor.state.doc.content.size - 1, { text });
+    expect(serializeEditorDoc(pasted.editor.state.doc).value).toBe(`Try ${text}`);
+  },
+);
+
+it.each([
+  { value: "ab", at: 2, text: "x\ny", want: "ax\nyb" },
+  { value: "ab", at: 2, text: "x\n", want: "ax\nb" },
+  { value: "Fix this: ", at: 11, text: "x\n- y", want: "Fix this: x\n- y" },
+  { value: "> ab", at: 3, text: "x\ny", want: "> ax\n> yb" },
+  { value: "", at: 1, text: "x\ny", want: "x\ny" },
+  { value: "Do: ", at: 5, text: "- x\n- y", want: "Do: \n- x\n- y" },
+])(
+  "joins pasted lines to the text around the caret (case %#)",
+  async ({ value, at, text, want }) => {
+    await using screen = await mountEditor(value);
+    await pasteInto(screen.editor, at, { text });
+    expect(serializeEditorDoc(screen.editor.state.doc).value).toBe(want);
+    if (want.endsWith("yb")) {
+      await act(async () => {
+        screen.editor.commands.insertContent("!");
+      });
+      expect(serializeEditorDoc(screen.editor.state.doc).value).toBe(want.replace("yb", "y!b"));
+    }
+  },
+);
+
+it("pastes spreadsheet cells as tab-separated text when the clipboard also holds a picture", async () => {
+  await using screen = await mountEditor("");
+  await pasteInto(screen.editor, 1, {
+    text: "Name\tTotal\nAda\t2",
+    html: "<table><tr><td>Name</td><td>Total</td></tr><tr><td>Ada</td><td>2</td></tr></table>",
+    files: [new File(["image"], "image.png", { type: "image/png" })],
+  });
+  expect(serializeEditorDoc(screen.editor.state.doc).value).toBe("Name\tTotal\nAda\t2");
 });
 
 it("still italicizes text when typing a closing asterisk", async () => {

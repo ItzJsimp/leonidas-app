@@ -5270,7 +5270,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       files.length > 0 &&
       activeThreadId &&
-      shouldHandleComposerAttachmentPaste({ files, plainText })
+      shouldHandleComposerAttachmentPaste({
+        files,
+        plainText,
+        html: event.clipboardData.getData("text/html"),
+      })
     ) {
       event.preventDefault();
       event.stopPropagation();
