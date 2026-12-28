@@ -9,7 +9,8 @@
   Build: scripts/local-build.ts builds only the half (web or server) that changed. See docs/operations/local-build-speed.md.
   Slot build: web and server only, in local-runtime/slots/<sha>. The app reloads or restarts into it.
   App build: when the desktop shell, native code or dependencies changed, a whole unpacked app in
-  local-runtime/apps/<sha>. The installed app is never overwritten, so it stays the fallback.
+  local-runtime/apps/<sha>, a link to a reused folder so Windows Firewall does not ask again.
+  The installed app is never overwritten, so it stays the fallback.
   Smoke: the built server runs under the app's own Electron on a throwaway home before the app sees it.
   The app reads ready.json (what to apply), status.json (why there is nothing to apply) and the notes in slot.json or local-app.json.
 #>
@@ -283,9 +284,7 @@ try {
                 if ($LASTEXITCODE) { throw 'smoke failed' }
             } finally { Remove-Item Env:NODE_PATH, Env:NODE_OPTIONS -ErrorAction SilentlyContinue }
             Step 'smoke'
-            $app = Join-Path $root "apps/$Sha"
-            Remove-Item -LiteralPath $app -Recurse -Force -ErrorAction SilentlyContinue
-            Move-Item -LiteralPath $shellDir -Destination $app
+            $app = Publish-LocalApp (Join-Path $root 'apps') $shellDir $Sha "$($localApp.sha)" @(Get-Process | ForEach-Object Path)
             Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
             Write-LocalJson (Join-Path $app 'local-app.json') @{ sha = $Sha; changes = $contents }
             Write-LocalJson $appFile @{ sha = $Sha; appVersion = $AppVersion; healthy = $true; installedExe = (Join-Path $InstallDir 'Leonidas Code.exe') }
@@ -295,8 +294,8 @@ try {
             # Electron points the Start menu shortcut at a local app, and the installer reopens that shortcut.
             # Keep that folder: the app in it hands over to the current one.
             $linked = try { Split-Path -Leaf (Split-Path (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Leonidas.lnk')).TargetPath) } catch { '' }
-            Get-ChildItem -LiteralPath (Join-Path $root 'apps') -Directory | Where-Object Name -NotIn $Sha, $runningApp, $linked |
-                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            Get-ChildItem -LiteralPath (Join-Path $root 'apps') -Directory | Where-Object Name -NotIn (@($Sha, $runningApp, $linked) + $LocalAppSlots) |
+                ForEach-Object { Remove-LocalApp $_.FullName }
             Log "staged app $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', '))"
             return
         }
