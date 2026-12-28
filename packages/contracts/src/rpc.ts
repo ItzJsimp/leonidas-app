@@ -523,8 +523,11 @@ import {
   ProjectListEntriesError,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
+  ProjectDeleteVaultNoteInput,
   ProjectListIgnoredFilesInput,
   ProjectListIgnoredFilesResult,
+  ProjectListVaultNotesInput,
+  ProjectListVaultNotesResult,
   ProjectReadFileError,
   ProjectReadFileInput,
   ProjectReadFileResult,
@@ -1046,6 +1049,8 @@ export const WS_METHODS = {
   instructionFilesWrite: "instructionFiles.write",
   projectsWriteFile: "projects.writeFile",
   projectsRenameFile: "projects.renameFile",
+  projectsListVaultNotes: "projects.listVaultNotes",
+  projectsDeleteVaultNote: "projects.deleteVaultNote",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -3852,6 +3857,22 @@ const WsProjectsRenameFileRpc = defineWsRpc(WS_METHODS.projectsRenameFile, {
   error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsListVaultNotesRpc = defineWsRpc(WS_METHODS.projectsListVaultNotes, {
+  scope: AuthFilesystemReadScope,
+  category: "workspace",
+  payload: ProjectListVaultNotesInput,
+  success: ProjectListVaultNotesResult,
+  error: Schema.Union([ProjectReadFileError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsDeleteVaultNoteRpc = defineWsRpc(WS_METHODS.projectsDeleteVaultNote, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: ProjectDeleteVaultNoteInput,
+  success: Schema.Void,
+  error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsMutateRpc = defineWsRpc(WS_METHODS.projectsMutate, {
   scope: AuthOrchestrationOperateScope,
   category: "orchestration",
@@ -5507,6 +5528,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsCreateNewRpc,
   WsProjectsWriteFileRpc,
   WsProjectsRenameFileRpc,
+  WsProjectsListVaultNotesRpc,
+  WsProjectsDeleteVaultNoteRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,

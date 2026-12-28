@@ -80,7 +80,7 @@ export interface ProjectedPoint {
 /**
  * Normalizes note title to slug/id.
  */
-export function normalizeNoteId(title: string): string {
+function normalizeNoteId(title: string): string {
   return title
     .trim()
     .toLowerCase()

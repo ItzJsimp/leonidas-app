@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { useMemo, useState } from "react";
 import {
   FileText,
   Plus,
@@ -11,46 +12,38 @@ import {
   BookOpen,
   ArrowRight,
 } from "lucide-react";
-import { cn } from "~/lib/utils";
 import {
-  type VaultNote,
-  STARTER_VAULT_NOTES,
-  parseVaultNote,
-  buildGraphDataFromNotes,
-  normalizeNoteId,
-} from "./LeonidasVault.logic.ts";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
+import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
+import { type VaultNote, buildGraphDataFromNotes } from "./LeonidasVault.logic.ts";
 import { LeonidasKnowledgeGraph3D } from "./LeonidasKnowledgeGraph3D.tsx";
-
-const VAULT_STORAGE_KEY = "leonidas-vault-notes";
+import { useVaultNotebook } from "./useVaultNotebook";
 
 export interface LeonidasVaultPanelProps {
+  readonly environmentId: EnvironmentId;
+  /** The project folder. A chat's own copy can be removed, and its notes with it. */
+  readonly cwd: string;
   readonly initialView?: "vault" | "graph";
   readonly className?: string;
 }
 
 export function LeonidasVaultPanel({
+  environmentId,
+  cwd,
   initialView = "vault",
   className = "",
 }: LeonidasVaultPanelProps) {
-  // Load notes from local storage or starter notes
-  const [notes, setNotes] = useState<VaultNote[]>(() => {
-    try {
-      const saved = localStorage.getItem(VAULT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {
-      // fallback
-    }
-    return [...STARTER_VAULT_NOTES];
-  });
-
-  const [activeNoteId, setActiveNoteId] = useState<string>(() => {
-    return notes[0]?.id ?? "leonidas-aios-architecture";
-  });
+  const { notebook, notes, loaded, error } = useVaultNotebook(environmentId, cwd);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<VaultNote | null>(null);
 
   const [viewMode, setViewMode] = useState<"editor" | "graph" | "split">(
     initialView === "graph" ? "graph" : "split",
@@ -59,18 +52,13 @@ export function LeonidasVaultPanel({
   const [searchFilter, setSearchFilter] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
-  // Save notes to storage on change
-  useEffect(() => {
-    try {
-      localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(notes));
-    } catch {
-      // ignore
-    }
-  }, [notes]);
-
   const activeNote = useMemo(() => {
-    return notes.find((n) => n.id === activeNoteId) ?? notes[0] ?? null;
-  }, [notes, activeNoteId]);
+    return notes.find((note) => note.path === activePath) ?? notes[0] ?? null;
+  }, [notes, activePath]);
+  const openNoteId = (id: string) => {
+    const note = notes.find((candidate) => candidate.id === id);
+    if (note) setActivePath(note.path);
+  };
 
   // Compute 3D Graph Data
   const graphData = useMemo(() => {
@@ -98,55 +86,9 @@ export function LeonidasVaultPanel({
     });
   }, [notes, searchFilter, selectedTag]);
 
-  // Handle note content editing
-  const handleUpdateContent = (newContent: string) => {
-    if (!activeNote) return;
-    const updated = parseVaultNote(activeNote.path, newContent);
-    setNotes((prev) =>
-      prev.map((n) =>
-        n.id === activeNote.id
-          ? {
-              ...n,
-              content: newContent,
-              title: updated.title,
-              tags: updated.tags,
-              outgoingLinks: updated.outgoingLinks,
-              updatedAt: Date.now(),
-            }
-          : n,
-      ),
-    );
-  };
-
-  const handleUpdateTitle = (newTitle: string) => {
-    if (!activeNote) return;
-    setNotes((prev) =>
-      prev.map((n) =>
-        n.id === activeNote.id ? { ...n, title: newTitle, updatedAt: Date.now() } : n,
-      ),
-    );
-  };
-
   const handleCreateNote = () => {
-    const newTitle = `Untitled Note ${notes.length + 1}`;
-    const newId = normalizeNoteId(newTitle);
-    const newPath = `.leonidas/vault/${newId}.md`;
-    const newContent = `# ${newTitle}\n\nWrite your note here. Link to another note with [[Note Title]]. Add a #tag to group notes.`;
-    const newNote = parseVaultNote(newPath, newContent);
-
-    setNotes((prev) => [newNote, ...prev]);
-    setActiveNoteId(newNote.id);
+    setActivePath(notebook.create());
     setViewMode("editor");
-  };
-
-  const handleDeleteNote = (id: string) => {
-    setNotes((prev) => {
-      const remaining = prev.filter((n) => n.id !== id);
-      if (activeNoteId === id && remaining.length > 0) {
-        setActiveNoteId(remaining[0]!.id);
-      }
-      return remaining;
-    });
   };
 
   // Backlinks for active note
@@ -179,6 +121,19 @@ export function LeonidasVaultPanel({
             <span>New note</span>
           </button>
         </div>
+        {error ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 border-b border-warning/32 bg-warning-surface p-2 text-xs text-warning-foreground"
+          >
+            <p className="min-w-0 flex-1 basis-28">
+              {error === "load" ? "Could not read your notes." : "Your last change is not saved."}
+            </p>
+            <Button size="xs" variant="outline" onClick={() => void notebook.retry()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
 
         {/* Search & Tag Filter */}
         <div className="p-2 border-b border-border space-y-2">
@@ -227,7 +182,7 @@ export function LeonidasVaultPanel({
 
         {/* Notes List */}
         <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
-          {filteredNotes.length === 0 ? (
+          {!loaded ? null : filteredNotes.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-6 text-center text-xs text-muted-foreground">
               <FileText className="w-8 h-8 mb-2 opacity-40 text-muted-foreground" />
               <p className="font-medium text-foreground">No notes found</p>
@@ -252,10 +207,10 @@ export function LeonidasVaultPanel({
                   key={note.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setActiveNoteId(note.id)}
+                  onClick={() => setActivePath(note.path)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
-                      setActiveNoteId(note.id);
+                      setActivePath(note.path);
                     }
                   }}
                   className={cn(
@@ -290,7 +245,7 @@ export function LeonidasVaultPanel({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleDeleteNote(note.id);
+                      setDeleting(note);
                     }}
                     className="opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 p-1 text-muted-foreground hover:text-destructive rounded transition"
                     aria-label="Delete note"
@@ -360,7 +315,7 @@ export function LeonidasVaultPanel({
                 <input
                   type="text"
                   value={activeNote.title}
-                  onChange={(e) => handleUpdateTitle(e.target.value)}
+                  onChange={(e) => notebook.rename(activeNote.path, e.target.value)}
                   className="bg-transparent text-base font-bold text-foreground focus:outline-none focus:border-b border-primary w-2/3"
                   placeholder="Note title"
                 />
@@ -418,7 +373,7 @@ export function LeonidasVaultPanel({
                     <button
                       key={target}
                       type="button"
-                      onClick={() => setActiveNoteId(target)}
+                      onClick={() => openNoteId(target)}
                       className="text-primary hover:underline font-mono text-2xs"
                     >
                       [[{target}]]
@@ -432,7 +387,7 @@ export function LeonidasVaultPanel({
                 {editorPreview === "edit" ? (
                   <textarea
                     value={activeNote.content}
-                    onChange={(e) => handleUpdateContent(e.target.value)}
+                    onChange={(e) => notebook.edit(activeNote.path, e.target.value)}
                     placeholder="Type your note. Use [[Note Title]] to link to another note. Use #tags to group notes."
                     className="w-full h-full bg-transparent text-foreground resize-none focus:outline-none placeholder:text-muted-foreground font-sans text-sm leading-relaxed"
                   />
@@ -455,7 +410,7 @@ export function LeonidasVaultPanel({
                       <button
                         key={link.sourceId}
                         type="button"
-                        onClick={() => setActiveNoteId(link.sourceId)}
+                        onClick={() => openNoteId(link.sourceId)}
                         className="flex items-center gap-1 px-2 py-1 rounded bg-muted/60 hover:bg-accent border border-border hover:border-primary/50 text-xs text-foreground transition"
                       >
                         <ArrowRight className="w-3 h-3 text-primary" />
@@ -497,14 +452,39 @@ export function LeonidasVaultPanel({
               selectedNodeId={activeNote?.id ?? null}
               onSelectNode={(nodeId) => {
                 const cleanId = nodeId.startsWith("tag:") ? nodeId.replace("tag:", "") : nodeId;
-                if (notes.some((n) => n.id === cleanId)) {
-                  setActiveNoteId(cleanId);
-                }
+                openNoteId(cleanId);
               }}
             />
           </div>
         )}
       </div>
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`"${deleting?.title ?? ""}" moves to the .trash folder inside .leonidas/vault.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (deleting) void notebook.remove(deleting.path);
+                setDeleting(null);
+              }}
+            >
+              Delete note
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
     </div>
   );
 }

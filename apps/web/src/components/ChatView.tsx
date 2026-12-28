@@ -11055,13 +11055,23 @@ export default function ChatView(props: ChatViewProps) {
       ) : (
         <p className="p-4 text-sm text-muted-foreground">Project chat is off. Close this tab.</p>
       )
-    ) : renderedRightPanelSurface?.kind === "vault" ? (
+    ) : renderedRightPanelSurface?.kind === "vault" && activeProjectCwd ? (
       <Suspense fallback={null}>
-        <LeonidasVaultPanel initialView="vault" />
+        <LeonidasVaultPanel
+          key={`vault:${activeThread.environmentId}:${activeProjectCwd}`}
+          environmentId={activeThread.environmentId}
+          cwd={activeProjectCwd}
+          initialView="vault"
+        />
       </Suspense>
-    ) : renderedRightPanelSurface?.kind === "graph" ? (
+    ) : renderedRightPanelSurface?.kind === "graph" && activeProjectCwd ? (
       <Suspense fallback={null}>
-        <LeonidasVaultPanel initialView="graph" />
+        <LeonidasVaultPanel
+          key={`graph:${activeThread.environmentId}:${activeProjectCwd}`}
+          environmentId={activeThread.environmentId}
+          cwd={activeProjectCwd}
+          initialView="graph"
+        />
       </Suspense>
     ) : null
   ) : null;
@@ -12135,7 +12145,7 @@ export default function ChatView(props: ChatViewProps) {
             onAddWork={inProjectChat ? addWorkSurface : undefined}
             onAddVault={addVaultSurface}
             onAddGraph={addGraphSurface}
-            vaultAvailable={true}
+            vaultAvailable={activeProjectCwd !== null}
             graphAvailable={true}
             browserAvailable={canOperatePreview && browserAvailable}
             terminalAvailable={activeProject !== null && canOperateTerminal}
@@ -12203,7 +12213,7 @@ export default function ChatView(props: ChatViewProps) {
               onAddWork={inProjectChat ? addWorkSurface : undefined}
               onAddVault={addVaultSurface}
               onAddGraph={addGraphSurface}
-              vaultAvailable={true}
+              vaultAvailable={activeProjectCwd !== null}
               graphAvailable={true}
               browserAvailable={canOperatePreview && browserAvailable}
               terminalAvailable={activeProject !== null && canOperateTerminal}

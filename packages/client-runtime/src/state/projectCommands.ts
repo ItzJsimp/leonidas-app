@@ -241,6 +241,14 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: fileScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    listVaultNotes: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:list-vault-notes",
+      tag: WS_METHODS.projectsListVaultNotes,
+    }),
+    deleteVaultNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:delete-vault-note",
+      tag: WS_METHODS.projectsDeleteVaultNote,
+    }),
     writeFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:write-file",
       tag: WS_METHODS.projectsWriteFile,

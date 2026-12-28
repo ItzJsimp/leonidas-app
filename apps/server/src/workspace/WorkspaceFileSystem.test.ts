@@ -426,6 +426,61 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
     );
   });
 
+  describe("vault notes", () => {
+    it.effect("lists the notes on disk and says when the folder is new", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        expect(yield* workspaceFileSystem.listVaultNotes({ cwd })).toEqual({
+          exists: false,
+          notes: [],
+        });
+
+        yield* writeTextFile(cwd, ".leonidas/vault/plan.md", "# Plan\n");
+        yield* writeTextFile(cwd, ".leonidas/vault/photo.png", "x");
+        const listed = yield* workspaceFileSystem.listVaultNotes({ cwd });
+        expect(listed.exists).toBe(true);
+        expect(listed.notes).toMatchObject([
+          { path: ".leonidas/vault/plan.md", contents: "# Plan\n" },
+        ]);
+      }),
+    );
+
+    it.effect("moves a deleted note to the trash folder, so it can come back", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, ".leonidas/vault/plan.md", "# Plan\n");
+
+        yield* workspaceFileSystem.deleteVaultNote({ cwd, name: "plan.md" });
+
+        expect((yield* workspaceFileSystem.listVaultNotes({ cwd })).notes).toEqual([]);
+        const trash = path.join(cwd, ".leonidas/vault/.trash");
+        const [kept] = yield* fileSystem.readDirectory(trash).pipe(Effect.orDie);
+        expect(yield* fileSystem.readFileString(path.join(trash, kept!)).pipe(Effect.orDie)).toBe(
+          "# Plan\n",
+        );
+      }),
+    );
+
+    it.effect("refuses to delete a file outside the vault folder", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "README.md", "keep\n");
+        for (const name of ["../../README.md", "..\\..\\README.md", "README.txt"]) {
+          const error = yield* workspaceFileSystem.deleteVaultNote({ cwd, name }).pipe(Effect.flip);
+          expect(error).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
+        }
+        expect(yield* fileSystem.exists(path.join(cwd, "README.md"))).toBe(true);
+      }),
+    );
+  });
+
   describe("writeFile", () => {
     it.effect("writes files relative to the workspace root", () =>
       Effect.gen(function* () {
