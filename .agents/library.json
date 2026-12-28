@@ -1089,6 +1089,15 @@
       "credit": "mattpocock/skills"
     },
     {
+      "name": "unslop",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "CC-BY-4.0",
+      "credit": "heydamir/unslop"
+    },
+    {
       "name": "animate",
       "kind": "skill",
       "pack": "motion",

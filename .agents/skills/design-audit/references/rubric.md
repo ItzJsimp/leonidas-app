@@ -12,6 +12,7 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 
 - **P0** A hex color, font family, or radius typed inline instead of a token (for example `var(--...)` on web, a theme dict or module in Qt). The project's token file is the only place values live. A project with no token file at all is a P1.
 - **P0** A palette outside the resolved design system (for AIOS surfaces: anything off `design-system.md`, such as indigo `#6366f1`), AI purple gradients, or pure `#000000`.
+- **P1** A new or changed part breaks a rule in the project's `DESIGN.md`. Where that file and this rubric differ, `DESIGN.md` wins.
 - **P1** More than one accent competing on one screen. One accent leads; each accent has one job (in AIOS canon crimson acts, cyan is live, gold is attention), never all of them as decoration.
 - **P1** Mixed gray families or inconsistent shadow light direction.
 - **P2** Radius not nested (inner elements should be tighter than their container).
@@ -31,7 +32,8 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 - **P1** Only two font weights in use (add 500 and 600 for quiet hierarchy), or hierarchy made with size alone instead of weight and color.
 - **P1** Numbers in proportional figures where they are compared or update live (use tabular figures or a mono face).
 - **P1** Body lines wider than about 75 characters.
-- **P2** Label-style all-caps overused (max one small uppercase label per 3 sections).
+- **P1** A sign of a generated interface that the project's `DESIGN.md` does not approve: gradient text, hue gradients, colored glows, emoji as icons, uppercase labels with wide tracking, or loops on things that are not live. The full list is in the `unslop` skill.
+- **P2** Readable text under 11 px. Smaller sizes are for a count inside a badge.
 
 ## 4. States (the part AI always forgets)
 
@@ -57,7 +59,7 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 - **P1** A button, badge or number with no tooltip saying what it does, what it costs, and what happens next.
 - **P1** Money shown as an abstract percent or score instead of dollars, or vendor usage not in the vendor's own meter.
 - **P1** Two controls with the same intent and different labels on one screen.
-- **P2** Primary and secondary actions not visually distinct (one filled primary per group).
+- **P2** Primary and secondary actions not visually distinct (one filled primary per view; a dialog counts as its own view).
 
 ## 7. Accessibility
 

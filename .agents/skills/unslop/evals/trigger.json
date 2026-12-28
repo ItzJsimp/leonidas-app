@@ -1,0 +1,85 @@
+{
+  "description_sha256": "3f62c1e136f2b4358156e56f08f0afbbccc91713d843e24890b21680a4caefb5",
+  "queries": [
+    {
+      "query": "unslop this page",
+      "should_trigger": true
+    },
+    {
+      "query": "this dashboard looks vibecoded, fix it",
+      "should_trigger": true
+    },
+    {
+      "query": "my landing page screams AI generated, clean it up",
+      "should_trigger": true
+    },
+    {
+      "query": "can you de-slop the settings screen in src/routes/settings.tsx",
+      "should_trigger": true
+    },
+    {
+      "query": "remove the ai look from this ui",
+      "should_trigger": true
+    },
+    {
+      "query": "every card has a purple gradient and a glow, make it stop looking like chatgpt made it",
+      "should_trigger": true
+    },
+    {
+      "query": "why does my app look so generic and ai made, fix that",
+      "should_trigger": true
+    },
+    {
+      "query": "strip the emoji labels and sparkle badges from this screen",
+      "should_trigger": true
+    },
+    {
+      "query": "run the unslop skill on the pricing page",
+      "should_trigger": true
+    },
+    {
+      "query": "make this hero look less vibecoded",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "ketchup recipe for burgers",
+      "should_trigger": false
+    },
+    {
+      "query": "watch this PR until checks pass",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a riddle about a stapler",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly name for a pet rock",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke",
+      "should_trigger": false
+    },
+    {
+      "query": "write a two line rhyme about toast",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight one goose or ten ducks, pick one",
+      "should_trigger": false
+    },
+    {
+      "query": "open the terminal and list the files",
+      "should_trigger": false
+    }
+  ]
+}

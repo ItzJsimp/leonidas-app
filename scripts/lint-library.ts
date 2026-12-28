@@ -10,8 +10,9 @@ import * as NodePath from "node:path";
 
 import { SKILL_JOB_GROUPS } from "../packages/client-runtime/src/skillMenu.ts";
 
-// Leonidas originals are MIT too (Jake, 2026-10-21).
-const ALLOWED_LICENSES: ReadonlySet<string> = new Set(["MIT", "Apache-2.0"]);
+// Leonidas originals are MIT too (Jake, 2026-10-21). CC-BY-4.0 needs the credit line and a note of changes (Jake, 2026-12-28).
+const ALLOWED_LICENSES: ReadonlySet<string> = new Set(["MIT", "Apache-2.0", "CC-BY-4.0"]);
+const ALLOWED_TEXT = [...ALLOWED_LICENSES].join(", ");
 const LEONIDAS_CREDIT = "Leonidas";
 export const MANIFEST_PATH = ".agents/library.json";
 /** Every core skill is listed to the model on every turn, so the pack has a hard cap (Jake, 2026-12-18). */
@@ -103,7 +104,7 @@ export function lintLibrary(repoRoot: string): string[] {
     if (seen.has(label)) problems.push(`${label}: listed twice`);
     seen.add(label);
     if (!ALLOWED_LICENSES.has(item.license)) {
-      problems.push(`${label}: manifest license "${item.license}" is not MIT or Apache-2.0`);
+      problems.push(`${label}: manifest license "${item.license}" is not one of ${ALLOWED_TEXT}`);
     }
     if (!item.pack) problems.push(`${label}: pack missing`);
     if (!item.credit) problems.push(`${label}: credit missing`);
@@ -119,7 +120,7 @@ export function lintLibrary(repoRoot: string): string[] {
     const license = frontmatterLicense(text);
     if (!license) problems.push(`${label}: license missing in SKILL.md frontmatter`);
     else if (!ALLOWED_LICENSES.has(license)) {
-      problems.push(`${label}: SKILL.md license "${license}" is not MIT or Apache-2.0`);
+      problems.push(`${label}: SKILL.md license "${license}" is not one of ${ALLOWED_TEXT}`);
     } else if (license !== item.license) {
       problems.push(
         `${label}: SKILL.md license "${license}" differs from manifest "${item.license}"`,

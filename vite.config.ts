@@ -224,7 +224,7 @@ export default defineConfig({
       {
         files: ["apps/web/src/**/*.tsx"],
         excludeFiles: ["**/*.test.tsx"],
-        rules: { "t3code/require-group-keyboard": "error" },
+        rules: { "t3code/require-group-keyboard": "error", "t3code/no-slop-classes": "error" },
       },
       {
         files: ["apps/**/src/**", "packages/**/src/**"],
