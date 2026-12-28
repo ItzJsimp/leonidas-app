@@ -12,6 +12,7 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 
 - **P0** A hex color, font family, or radius typed inline instead of a token (for example `var(--...)` on web, a theme dict or module in Qt). The project's token file is the only place values live. A project with no token file at all is a P1.
 - **P0** A palette outside the resolved design system (for AIOS surfaces: anything off `design-system.md`, such as indigo `#6366f1`), AI purple gradients, or pure `#000000`.
+- **P1** A new or changed part breaks a rule in the project's `DESIGN.md`. Where that file and this rubric differ, `DESIGN.md` wins.
 - **P1** More than one accent competing on one screen. One accent leads; each accent has one job (in AIOS canon crimson acts, cyan is live, gold is attention), never all of them as decoration.
 - **P1** Mixed gray families or inconsistent shadow light direction.
 - **P2** Radius not nested (inner elements should be tighter than their container).
@@ -57,7 +58,7 @@ Distilled 2026-09-27 from: impeccable's craft floor, Vercel Web Interface Guidel
 - **P1** A button, badge or number with no tooltip saying what it does, what it costs, and what happens next.
 - **P1** Money shown as an abstract percent or score instead of dollars, or vendor usage not in the vendor's own meter.
 - **P1** Two controls with the same intent and different labels on one screen.
-- **P2** Primary and secondary actions not visually distinct (one filled primary per group).
+- **P2** Primary and secondary actions not visually distinct (one filled primary per view; a dialog counts as its own view).
 
 ## 7. Accessibility
 
