@@ -399,7 +399,7 @@
   "apps/web/src/components/systemCare/PcInsights.tsx\tt3code(require-suppression-reason)": 1,
   "apps/web/src/components/systemCare/PcStatusCards.tsx\tshadcn(no-arbitrary-values)": 1,
   "apps/web/src/components/systemCare/PcStatusCards.tsx\tt3code(no-native-title-tooltip)": 2,
-  "apps/web/src/components/systemCare/SystemCareCharts.tsx\tshadcn(no-arbitrary-values)": 3,
+  "apps/web/src/components/systemCare/SystemCareCharts.tsx\tshadcn(no-arbitrary-values)": 2,
   "apps/web/src/components/systemCare/SystemCarePage.tsx\treact(purity)": 1,
   "apps/web/src/components/systemCare/SystemCarePage.tsx\treact(refs)": 4,
   "apps/web/src/components/systemCare/useSystemCare.ts\treact(memo-dependencies)": 1,
