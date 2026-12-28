@@ -516,7 +516,7 @@ function RightPanelEmptyState(
       ref={focusOnMount}
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      aria-label="Open a surface"
+      aria-label="Open in the side panel"
       data-surface-launcher-keys={availableActions.map((action) => action.shortcut).join("")}
       className={cn(
         "scrollbar-gutter-both flex min-h-0 flex-1 justify-center overflow-y-auto px-6 outline-none",
@@ -524,7 +524,9 @@ function RightPanelEmptyState(
       )}
     >
       <div className="my-auto w-full max-w-xs py-6">
-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">Open a surface</h3>
+        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
+          Open in the side panel
+        </h3>
         <div className="flex flex-col gap-0.5">
           {actions.map((action) =>
             action.available ? (
@@ -1358,7 +1360,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   ref={addSurfaceTriggerRef}
                   render={
                     <Button
-                      aria-label="Add panel surface"
+                      aria-label="Add to the side panel"
                       className="shrink-0"
                       size="icon-xs"
                       variant="ghost-muted"

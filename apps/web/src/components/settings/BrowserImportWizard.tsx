@@ -194,14 +194,14 @@ function QuitStep({
       <DialogHeader>
         <DialogTitle>Quit {source.name} to import</DialogTitle>
         <DialogDescription>
-          {source.name} is open, so its cookies can&rsquo;t be read yet. Quit it, then continue.
+          {source.name} is open, so its cookies can't be read yet. Quit it, then continue.
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button onClick={onRechecked}>I&rsquo;ve quit it</Button>
+        <Button onClick={onRechecked}>I've quit it</Button>
       </DialogFooter>
     </>
   );
@@ -263,11 +263,11 @@ function FullDiskAccessStep({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Let Leonidas read {source.name}&rsquo;s cookies</DialogTitle>
+        <DialogTitle>Let Leonidas read {source.name}'s cookies</DialogTitle>
         <DialogDescription>
           To import cookies from {source.name}, Leonidas needs Full Disk Access. Turn it on in
-          System Settings, then come back to finish the import — you can revoke it again once the
-          import is done.
+          System Settings, then come back to finish the import. You can turn it off again after the
+          import.
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -560,7 +560,7 @@ function BlockedStep({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Couldn&rsquo;t import from {source.name}</DialogTitle>
+        <DialogTitle>Couldn't import from {source.name}</DialogTitle>
         <DialogDescription>{BROWSER_IMPORT_FAILURE_COPY[reason]}</DialogDescription>
       </DialogHeader>
       <DialogFooter>

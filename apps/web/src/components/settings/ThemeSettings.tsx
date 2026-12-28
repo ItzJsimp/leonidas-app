@@ -504,7 +504,7 @@ const notifyThemeSaveFailure = () => {
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: "Couldn’t save theme selection",
+      title: "Couldn't save theme selection",
       description: "Try again.",
     }),
   );
@@ -591,7 +591,7 @@ export function ThemeLibrary({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: "Couldn’t remove theme",
+        title: "Couldn't remove theme",
         description: "Try again.",
       }),
     );
@@ -859,7 +859,7 @@ export function ThemeLibrary({
               stackedThreadToast({
                 type: "success",
                 title: `${importedTheme.label} added`,
-                description: `It’s now your ${modes[0]!} theme.`,
+                description: `It's now your ${modes[0]!} theme.`,
               }),
             );
             return true;
@@ -869,7 +869,7 @@ export function ThemeLibrary({
             stackedThreadToast({
               type: "success",
               title: `${importedTheme.label} added`,
-              description: "It’s now active.",
+              description: "It's now active.",
             }),
           );
           return true;
@@ -882,8 +882,8 @@ export function ThemeLibrary({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {canRemoveCollection
-                ? `Remove themes from “${removeDialogCollectionLabel}”?`
-                : `Remove “${removeDialogTheme?.label}”?`}
+                ? `Remove themes from "${removeDialogCollectionLabel}"?`
+                : `Remove "${removeDialogTheme?.label}"?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {canRemoveCollection

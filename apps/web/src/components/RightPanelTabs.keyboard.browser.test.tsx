@@ -207,7 +207,7 @@ describe("right panel new-tab shortcut", () => {
     expect(document.querySelector('[role="menu"]:not([data-closed])')).toBeNull();
     // The menu hands focus back to its trigger once its close finishes, a few frames later.
     // Timers are fake here, so advance them instead of polling in real time.
-    const trigger = screen.container.querySelector('[aria-label="Add panel surface"]');
+    const trigger = screen.container.querySelector('[aria-label="Add to the side panel"]');
     for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {
       await act(() => vi.advanceTimersToNextFrame());
     }
@@ -226,7 +226,7 @@ describe("right panel new-tab shortcut", () => {
     expect(document.querySelector('[role="menu"]')?.matches(":hover")).toBe(true);
     await press("Escape");
     // Timers are fake here, so advance them instead of polling in real time.
-    const trigger = screen.container.querySelector('[aria-label="Add panel surface"]');
+    const trigger = screen.container.querySelector('[aria-label="Add to the side panel"]');
     for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {
       await act(() => vi.advanceTimersToNextFrame());
     }

@@ -13,7 +13,7 @@ account access and load models before starting a thread. Once the runtime is ins
 you can also sign in from **Settings > AI accounts** in the mobile app.
 
 Installation continues if you leave settings or reconnect. Setup requires
-permission to operate the environment; update an older server if it does not offer
+permission to operate the environment. Update an older server if it does not offer
 Antigravity setup.
 
 ### Sign in from a remote device
@@ -24,12 +24,12 @@ fail to load because the sign-in listener is on the environment.
 
 Copy the full return address, including everything after `?`, into the return URL
 field in the client where you started sign-in, then choose
-**Continue**. Keep the original address; do not replace it with the server's
+**Continue**. Keep the original address. Do not replace it with the server's
 hostname. Only that Leonidas sign-in session can finish the attempt. If it expires,
 retry sign-in and use the new link.
 
 The return URL contains a temporary sign-in code. Paste it only into the setup
-field. A successful callback page alone does not confirm account access; wait for
+field. A successful callback page alone does not confirm account access. Wait for
 Leonidas's confirmation.
 
 ### Other sign-in methods
@@ -40,12 +40,12 @@ Choose **Sign-in method** in the Antigravity provider settings:
 | -------------------------- | -------------------------------------------------------------------------------------------- |
 | Google account             | Personal Google sign-in in the browser                                                       |
 | Gemini Enterprise          | Browser sign-in, GCP project, and GCP location                                               |
-| Gemini API key             | API key; choose Connect without a browser                                                    |
+| Gemini API key             | API key. Choose Connect without a browser                                                    |
 | Agent Platform / Vertex AI | API key, or GCP project and location with Application Default Credentials on the environment |
 
 The environment stores the Antigravity API key outside its settings file, and
-clients only see whether one is saved. The agent uses the method and credentials selected for this instance;
-ambient `GEMINI_API_KEY` and Google credential variables do not override them.
+clients only see whether one is saved. The agent uses the method and credentials selected for this instance.
+Ambient `GEMINI_API_KEY` and Google credential variables do not override them.
 Changing the method stops the instance's sessions. Sign out before replacing an
 account.
 
@@ -59,7 +59,7 @@ several GB of free disk space, especially on Linux.
 
 Download the archive for your environment from the [official ACP Registry][registry].
 Extract the ACP executable and its `localharness_external` helper into the same
-directory, at the same version. Make both executable on macOS or Linux; Windows
+directory, at the same version. Make both executable on macOS or Linux. Windows
 uses `.exe` files.
 
 Set **Binary path** to the ACP executable on the environment and update it yourself.
@@ -106,7 +106,7 @@ inspect activity.
 ## Accounts and removal
 
 Add an Antigravity provider instance for each Google account in
-**Settings > AI accounts** on web or desktop. Each has its own sign-in; downloaded
+**Settings > AI accounts** on web or desktop. Each has its own sign-in. Downloaded
 runtimes are shared on the environment.
 
 | Action                    | Effect                                                            |

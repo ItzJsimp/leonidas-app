@@ -278,7 +278,7 @@ export const OpenRouterDriver: ProviderDriver<OpenRouterSettings, OpenRouterDriv
                         message:
                           error.status === 401 || error.status === 403
                             ? "OpenRouter rejected this API key. Check it in Settings > AI accounts."
-                            : "OpenRouter's model list is unavailable; showing the bundled models.",
+                            : "OpenRouter's model list is unavailable. Leonidas shows the bundled models.",
                       }),
                   }),
                   Effect.catchCause(() =>
@@ -289,7 +289,7 @@ export const OpenRouterDriver: ProviderDriver<OpenRouterSettings, OpenRouterDriv
                         models: bundled,
                         authStatus: "unknown" as const,
                         message:
-                          "Could not refresh OpenRouter's model list; showing the bundled models.",
+                          "Could not refresh OpenRouter's model list. Leonidas shows the bundled models.",
                       }),
                     ),
                   ),

@@ -6,7 +6,7 @@ extensions, skills, context files, and native session history.
 ## Set Up Pi
 
 1. Install [Pi](https://pi.dev) on the machine running the Leonidas server. Pi requires Node.js
-   22.19 or newer; its platform installers can install Node if needed. Leonidas supports Pi
+   22.19 or newer. Its platform installers can install Node if needed. Leonidas supports Pi
    0.80.5 or newer.
 2. Run `pi` in a terminal, then `/login` to connect your model provider or configure its API key.
 3. Open Leonidas Settings, enable Pi, and refresh the provider.
@@ -26,7 +26,7 @@ parts of the process lifecycle.
 On a remote or headless server, connect to that machine over SSH and run `pi`, then `/login`.
 Open the authorization URL on your own computer. If the callback cannot reach the server,
 paste the final redirect URL or authorization code back into Pi when prompted. You can also
-set your model provider's API-key environment variable in the Pi instance's settings; mark
+set your model provider's API-key environment variable in the Pi instance's settings. Mark
 secret values as sensitive.
 
 Update installer-managed Pi with `pi update`. If another package manager owns the installation,
@@ -45,7 +45,7 @@ dialogs appear in the Leonidas composer, and the composer context meter follows 
 reporting while a response streams and after it settles.
 
 Pi skills appear in the composer's `$` menu. This includes user skills and project skills that Pi
-loads for the current workspace; selecting one uses Pi's native skill expansion.
+loads for the current workspace. Selecting one uses Pi's native skill expansion.
 
 Pi loads its normal user and project extensions. Blocking `select`, `confirm`, `input`, and `editor`
 dialogs work in Leonidas. Notifications appear in the work log. Pi terminal decoration such as
@@ -64,7 +64,7 @@ The **Auto** option is not shown for Pi because Pi does not expose an AI approva
 Threads that already stored Auto before Pi support was added behave and display as Supervised.
 
 Changing the mode restarts the Pi provider session and resumes the same native conversation. The
-policy covers Pi tool calls; it is not an operating-system sandbox, and code that a trusted Pi
+policy covers Pi tool calls. It is not an operating-system sandbox, and code that a trusted Pi
 extension runs outside a tool call remains governed by Pi's own extension trust model.
 
 Leonidas's `delegate_task` tool creates durable child threads in the shared subagent UI. If the user

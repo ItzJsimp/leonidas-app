@@ -114,7 +114,7 @@ export function ReviewGuideExcerpt({
           <Text className="p-3 text-xs text-foreground-muted">
             {loading
               ? `Loading ${excerpt.path}…`
-              : `${excerpt.path}:${excerpt.start}–${excerpt.end} is not in the loaded diff.`}
+              : `${excerpt.path}:${excerpt.start}-${excerpt.end} is not in the loaded diff.`}
           </Text>
         )}
       </View>

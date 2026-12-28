@@ -4,7 +4,7 @@ Muse Code is a beta integration and is disabled by default. Install
 [Muse Code](https://dev.meta.ai/docs/muse-code) on the machine hosting your
 environment, then run `muse login` as the account that runs Leonidas.
 
-Open **Settings → AI accounts** in the web or desktop app, select the environment,
+Open **Settings > AI accounts** in the web or desktop app, select the environment,
 and enable **Muse Code**. Set **Binary path** if Muse is not on the host's `PATH`.
 Refresh provider status after installation or login, then select Muse in a
 thread's model picker.
@@ -17,25 +17,25 @@ fail until you run `muse login` on the host.
 Leonidas ignores a `META_API_KEY` that the Leonidas server inherits from its own
 environment, so Muse uses the credential saved on the host by `muse login`. To
 use an API key instead, add `META_API_KEY` to the Muse instance's environment
-variables in **Settings → AI accounts**. Muse gives that key priority over the
+variables in **Settings > AI accounts**. Muse gives that key priority over the
 saved login.
 
 ## Remote access and instances
 
 Connect from web, desktop, or mobile through [remote access](./remote-access.md).
-Muse uses the selected environment's files and login; connecting devices do not
+Muse uses the selected environment's files and login. Connecting devices do not
 need Muse installed. Install and sign in separately on each host where you want
 Muse to run.
 
 Add a provider instance for a separate configuration. Instances on the same host
-share its Muse login; give an instance its own `META_API_KEY` to bill it
+share its Muse login. Give an instance its own `META_API_KEY` to bill it
 separately. Existing conversations retain their instance when its model catalog
 becomes unavailable.
 
 ## Models
 
 Models and reasoning choices come from Muse on the selected host. After changing
-Muse configuration, refresh provider status in **Settings → AI accounts**. On
+Muse configuration, refresh provider status in **Settings > AI accounts**. On
 mobile, pull down in thread settings to refresh models. If a saved model becomes
 unavailable, select an available model before sending another message.
 
@@ -59,9 +59,9 @@ itself. Manage them with `muse skills` on the host.
 Forking a Muse conversation starts a new session with a copy of the conversation
 context. Conversation rewind is unavailable.
 
-Install Muse and sign in on the host; in-app installation and sign-in are not
-available. Updates can run from **Settings → AI accounts** when Leonidas recognizes
-the Muse launcher; otherwise update Muse on that host manually.
+Install Muse and sign in on the host. In-app installation and sign-in are not
+available. Updates can run from **Settings > AI accounts** when Leonidas recognizes
+the Muse launcher. Otherwise update Muse on that host manually.
 
-To stop using Muse in an environment, disable it in **Settings → AI accounts**.
+To stop using Muse in an environment, disable it in **Settings > AI accounts**.
 This keeps the host's Muse login, thread history, and workspace files.

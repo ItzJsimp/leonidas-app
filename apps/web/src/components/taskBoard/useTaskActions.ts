@@ -112,7 +112,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     (result: AtomCommandResult<unknown, unknown>, title: string): boolean => {
       if (result._tag === "Success") return true;
       if (!isAtomCommandInterrupted(result)) {
-        report(title, failureText(squashAtomCommandFailure(result), "Please try again."));
+        report(title, failureText(squashAtomCommandFailure(result), "Try again."));
       }
       return false;
     },

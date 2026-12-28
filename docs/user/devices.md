@@ -15,21 +15,21 @@ installed, the setup screen says so and reuses it.
 
 Choose a running device to watch it, or choose **Start** next to a stopped
 device to boot it. The panel shows when you or an agent starts a device.
-Each device opens in its own tab. Use **+ → Device** to open another, and
+Each device opens in its own tab. Use **+ > Device** to open another, and
 double-click a tab name or choose **Rename** from its context menu to rename it.
-Only the visible tab streams video; switching tabs keeps both devices running.
+Only the visible tab streams video. Switching tabs keeps both devices running.
 Choose **Float device over the chat** in the toolbar to keep watching and tapping the
-device in a small window while the right panel shows something else; drag the
+device in a small window while the right panel shows something else. Drag the
 window by its handle, resize it from any edge, and use **Open in right panel**
 to bring it back.
-Set **Settings → Agents → Device access** to **Off** to stop the
-helper processes; simulators and emulators keep running until you power them
+Set **Settings > Agents > Device access** to **Off** to stop the
+helper processes. Simulators and emulators keep running until you power them
 off.
 
 Simulators run on the machine that hosts the environment server. iOS needs
 macOS with Xcode. Android needs the SDK Platform-Tools, Android Emulator,
 and Command-line Tools (latest), plus a virtual device created in Android
-Studio's Device Manager. Leonidas detects standard SDK locations; set
+Studio's Device Manager. Leonidas detects standard SDK locations. Set
 `ANDROID_HOME` for a custom location. The panel explains missing dependencies.
 After installing SDK tools, restart the environment server and refresh devices.
 
@@ -43,9 +43,9 @@ devices and iOS do not need ffmpeg.
 
 The screen is interactive: click and drag to touch, type while the screen is
 focused, and use the toolbar for Home, Back, and Recents on Android, rotate on
-iOS, and power off. Close the tab to stop watching; the device keeps running
+iOS, and power off. Close the tab to stop watching. The device keeps running
 unless you power it off. Closed tabs stay closed after a reload. To watch the
-device again, choose it from **+ → Device**.
+device again, choose it from **+ > Device**.
 
 Choose **3D view** to inspect supported devices while the live screen stays
 interactive. On iPhone Duo, use the fold and stance controls to change its
@@ -62,7 +62,7 @@ foreground app, and lets you switch light and dark mode, change text size,
 flip accessibility settings, overlay the accessibility element frames on the
 screen, set a fake location, and grant or revoke app permissions. iOS also
 exposes Liquid Glass, color filters, VoiceOver, and sending a test push
-notification; Android adds orientation and toggling the network. The drawer
+notification. Android adds orientation and toggling the network. The drawer
 only shows what the platform can do, and every control reflects the value read
 back from the device after a change.
 
@@ -70,7 +70,7 @@ back from the device after a change.
 
 When an agent opens a device, it floats over the chat in web and desktop clients
 connected to the thread, the same way an agent-driven browser does. Turn off
-**Auto-show floating preview** in **Settings → Agents** to open a
+**Auto-show floating preview** in **Settings > Agents** to open a
 right-panel tab instead. In the mobile app, open the agent's thread and tap the
 device button above the composer to watch the live screen and control it.
 If the thread has several devices open, choose one in the viewer. Closing the
@@ -83,20 +83,20 @@ taps build a small test runner on first use, which takes a couple of minutes
 once per server. Restart an existing agent session after granting access so it
 receives the device CLI environment.
 
-To keep agents away from simulators, set **Settings → Agents → Device access** to
+To keep agents away from simulators, set **Settings > Agents > Device access** to
 **Only me**. This hides the device tools from agents
-started from then on; your own Device panel is unaffected.
+started from then on. Your own Device panel is unaffected.
 
 ## Remote connections
 
 The device stream goes through the environment server, so it works over the
 local network, Tailscale, and T3 Connect. Live video needs a secure page
-(HTTPS or localhost); on a plain-HTTP remote origin iOS falls back to a slower
+(HTTPS or localhost). On a plain-HTTP remote origin iOS falls back to a slower
 still-image stream and Android cannot show video.
 
 ## SSH device hosts
 
-In Settings → Agents, choose the environments that should use
+In Settings > Agents, choose the environments that should use
 the host and add it under **Device hosts**. Enter an SSH alias or `user@host`, with
 an optional identity file and port. These resolve on the environment server,
 so use the SSH configuration and keys available there. Password prompts are
@@ -104,17 +104,17 @@ not supported.
 
 **Test connection** checks SSH, Node, npm, and platform tools without installing
 anything, with a result for each selected environment. Targets that resolve to
-the environment’s own machine are skipped, since its devices are already local.
+the environment's own machine are skipped, since its devices are already local.
 The first device listing installs pinned device tools on the host.
 Node 22 or newer and npm must be available to non-interactive SSH commands.
-Leonidas checks common Homebrew and Android SDK locations; custom installations need
+Leonidas checks common Homebrew and Android SDK locations. Custom installations need
 the appropriate PATH and ANDROID_HOME on the host. Android emulator video needs
-`ffmpeg` with libx264 on that host; physical Android devices use scrcpy and do
+`ffmpeg` with libx264 on that host. Physical Android devices use scrcpy and do
 not need ffmpeg.
 
 The picker identifies devices by host when several hosts are configured.
 Connections recover after interruptions. Removing a host closes its device
-sessions and stops its Leonidas helpers when reachable; simulators keep running.
+sessions and stops its Leonidas helpers when reachable. Simulators keep running.
 
 Leonidas provides discovery, streaming, and control. Arrange app builds,
 installation, and connectivity to development servers such as Metro separately.
@@ -125,7 +125,7 @@ localhost without forwarding or another reachable address.
 
 The connected Leonidas server manages the device hub and agent tools on its own machine and configured SSH hosts. Required versions install automatically the next time those tools are used. On mobile, **Check device tool versions** in the device screen reads installed versions without installing tools or starting devices.
 
-To receive newer tool versions on a remote environment, update that environment's Leonidas server. Updating only the browser or mobile app does not update the remote server. An offline host keeps its installed files, but an update needs network access before device support can start; Leonidas does not fall back to an older version. Reconnect the host and use Retry if installation fails. Existing device and agent-access settings are preserved.
+To receive newer tool versions on a remote environment, update that environment's Leonidas server. Updating only the browser or mobile app does not update the remote server. An offline host keeps its installed files, but an update needs network access before device support can start. Leonidas does not fall back to an older version. Reconnect the host and use Retry if installation fails. Existing device and agent-access settings are preserved.
 
 ## Windows virtual machines
 

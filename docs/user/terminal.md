@@ -9,7 +9,7 @@ history. A client can show less scrollback than the server keeps.
 
 On web and desktop, use Shift+PageUp and Shift+PageDown to read scrollback
 without leaving terminal input. Ctrl+Shift+Home and Ctrl+Shift+End jump to the
-start and latest output; use Cmd instead of Ctrl on macOS. Full-screen terminal
+start and latest output. Use Cmd instead of Ctrl on macOS. Full-screen terminal
 programs keep these navigation keys.
 
 To copy all retained output, choose Select all in the terminal's context menu,
@@ -26,5 +26,5 @@ Leonidas's exported `fish_features` also hides any universal flags you set with
 
 To preserve those flags or enable queries with `query-term`, include them in
 `fish_features` in the environment that launches Leonidas. A shell export applies
-when you launch Leonidas from that shell; it does not configure a desktop app
+when you launch Leonidas from that shell. It does not configure a desktop app
 launched from the Dock or Finder. Enabling queries can restore the startup wait.

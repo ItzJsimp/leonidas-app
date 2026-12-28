@@ -4,8 +4,8 @@ Use your ChatGPT plan or an existing Codex CLI login to code in Leonidas.
 
 ## Connect with ChatGPT
 
-Connect during onboarding or in **Settings → AI accounts**. For a remote machine,
-select that environment first. Leonidas handles Codex installation; sign in on
+Connect during onboarding or in **Settings > AI accounts**. For a remote machine,
+select that environment first. Leonidas handles Codex installation. Sign in on
 OpenAI and allow sharing of your ChatGPT plan.
 
 Manage shared usage and credits in ChatGPT through **Manage usage** in Leonidas.
@@ -27,7 +27,7 @@ covers installation and custom configuration.
 
 ## Use multiple accounts
 
-Add another ChatGPT account in **Settings → AI accounts**, then select the account
+Add another ChatGPT account in **Settings > AI accounts**, then select the account
 from the thread's model picker. Compatible accounts can continue the same thread.
 Connecting accounts through Leonidas leaves your CLI login unchanged.
 
@@ -53,7 +53,7 @@ Then add a second Codex instance in **Settings > AI accounts**:
 | Codex Personal | `~/.codex`      | `~/.codex_personal` |
 
 Both instances must use the same **CODEX_HOME path**. Leonidas prepares the shared
-state in the shadow directory; do not populate it by copying your whole Codex
+state in the shadow directory. Do not populate it by copying your whole Codex
 home.
 
 The shadow account needs its own `auth.json` file. If Codex uses an OS credential

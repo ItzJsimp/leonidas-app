@@ -25,7 +25,7 @@ Suggestions currently appear only in a single plain paragraph, outside command m
 
 The host checks sibling LeonidasAI and leonidas-scribe folders, then leonidas-scribe
 in your home folder. For another location, set LEONIDAS_SCRIBE_HISTORY to the full
-history.jsonl path when starting the host. History stays on the host; only a bounded
+history.jsonl path when starting the host. History stays on the host. Only a bounded
 list of agent-app prompts reaches connected clients with file-read permission.
 
 ## Formatting
@@ -33,12 +33,12 @@ list of agent-app prompts reaches connected clients with file-read permission.
 The composer writes Markdown and shows it styled as you type. Markers such as
 `**` stay in the text and show beside the styled words when your cursor is on
 them. Lines starting with `- `, `1. `, `- [ ] `, `> `, `# ` or `---` become lists,
-task lists, quotes, headings and rules; ` ``` ` followed by Enter opens a code
+task lists, quotes, headings and rules. ` ``` ` followed by Enter opens a code
 block. What you typed is what the agent receives, markers and numbering
 included, and `#1234` without a space still looks up a pull request.
 
 Enter sends. In a list or quote, **Shift+Enter** continues it, and Shift+Enter
-on an empty line leaves it; **Tab** nests a list item. In a code block, Enter
+on an empty line leaves it. **Tab** nests a list item. In a code block, Enter
 starts a new line at the current indentation, **Tab** and **Shift+Tab** indent
 the selected lines, and a closing ` ``` ` followed by Enter, or two blank lines
 at the end, leave the block. **Backspace** at the start of a code block turns it
@@ -52,7 +52,7 @@ Attach up to 100 files per message. Each image can be up to 10 MiB, with at most
 50 MiB each, subject to the environment's upload support and limit. The agent
 receives them on the environment's machine. Provider and model limits still
 apply, including images already in the conversation. A video attachment gives
-the agent a file path; it does not enable native video input.
+the agent a file path. It does not enable native video input.
 
 Uploads begin when you add an attachment. All uploads must finish before the
 message can send. Retry or remove a failed upload. On web and desktop, reloading
@@ -60,35 +60,35 @@ before an upload finishes requires you to attach that file again.
 
 You can drag or paste images into the web or desktop composer. HEIC and HEIF
 photos are converted to JPEG there and when selected from the mobile photo
-library; photos over the image limit are also resized to fit. On mobile, you can
+library. Photos over the image limit are also resized to fit. On mobile, you can
 also send files to Leonidas through another app's system share sheet.
 
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
 ## Send while the agent is working
 
-On web and desktop, choose **Settings → Chats → Sending during a reply** to queue
+On web and desktop, choose **Settings > Chats > Sending during a reply** to queue
 new messages for a later turn or steer the running turn immediately. The setting
-applies to this client; already queued messages keep their place. Queued messages
+applies to this client. Already queued messages keep their place. Queued messages
 are saved on the server and can be edited, reordered, or removed above the composer.
 When Enter sends, `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux uses
 the opposite action: it steers when your default is Queue and queues when your
 default is Steer.
 If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut uses
-your default follow-up behavior; add **Shift** to use the opposite action. This
+your default follow-up behavior. Add **Shift** to use the opposite action. This
 applies only to multiline messages when you choose the multiline send option.
 
 Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to send
 the oldest queued message as a steer. This leaves the current draft intact and
 requires an active turn that supports steering. If that shortcut sends the opposite
 action for your draft, move focus outside the composer to steer the queued message. Change
-`thread.steerQueuedMessage` in **Settings → Shortcuts** to use another shortcut.
+`thread.steerQueuedMessage` in **Settings > Shortcuts** to use another shortcut.
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the
 start of the composer to edit the most recently queued message. Change
 `thread.editQueuedMessage` to use another shortcut.
 
-Mobile has the same choice under **Settings → Follow-ups**. While a turn is
+Mobile has the same choice under **Settings > Follow-ups**. While a turn is
 running the send button shows which action it will take. Long-press it to use the
 other action for a single message, or hold `Cmd` while sending from a hardware
 keyboard. The button only offers Steer when the running agent supports it.
@@ -102,7 +102,7 @@ device until you sign back into the same account.
 
 ## Custom models
 
-On web and desktop, use Settings → AI accounts to add an unlisted model with a custom
+On web and desktop, use Settings > AI accounts to add an unlisted model with a custom
 name and options. Only options supported by the provider integration affect turns. Antigravity
 uses its account catalog and does not support custom models.
 
@@ -124,7 +124,7 @@ instance:
 ## Model defaults
 
 Leonidas remembers your provider, model, and model options for new threads. A
-project's configured model takes precedence; resetting that project setting
+project's configured model takes precedence. Resetting that project setting
 returns to the remembered selection.
 
 Leaving reasoning level or service tier unset uses the provider's own configuration.
@@ -183,12 +183,12 @@ memory. The action is available only when the provider supports rewind.
 On web and desktop, use **Save** beside the composer to queue an unsent prompt for
 later. The arrow also offers Note or Task. Saving as Task moves the text to the
 task board. A failed save keeps your draft, and saving never clears newer edits.
-Saved items contain plain text; remove attachments and context first, or use Stash.
+Saved items contain plain text. Remove attachments and context first, or use Stash.
 
 Open **Saved** to find items in this project, No project, or all projects. Launch a
 queued prompt in a new thread, or schedule it to run once at a local date and time.
 Runs use the composer's current model and modes in the project root. Requeue an
-item to use it again. Archiving keeps a linked schedule active; use **Manage
+item to use it again. Archiving keeps a linked schedule active. Use **Manage
 schedule** to disable it in Settings > Scheduled Tasks.
 
 Use **Copy Markdown** to carry a prompt or note to another instance. Paste the
@@ -224,9 +224,9 @@ The first use may download Apple's speech model and needs a network connection.
 Later transcription works offline for that language. Recordings can be up to five
 minutes long. Canceling, leaving the screen, or an audio interruption discards the
 recording and preserves your existing draft. While recording, the screen stays
-awake; it can sleep normally once recording stops.
+awake. It can sleep normally once recording stops.
 
-Voice input records from the first connected microphone in **Settings → Microphone**.
+Voice input records from the first connected microphone in **Settings > Microphone**.
 The list mixes kinds (built-in, other wired, other Bluetooth, CarPlay) with wired and
 Bluetooth devices you have dictated with, listed by name. Drag to rank them together:
 for example, put **Other Bluetooth** above your AirPods so a new headset is preferred
@@ -234,7 +234,7 @@ while the AirPods microphone stays low. By default, CarPlay comes after the buil
 microphone.
 
 Transcription runs on your device. Leonidas deletes the temporary audio after
-transcription or cancellation; only the message text is sent when you submit.
+transcription or cancellation. Only the message text is sent when you submit.
 
 ## Queued messages
 
@@ -256,7 +256,7 @@ running. You can edit, reorder, or remove held messages without starting them.
 The pencil on a queued row opens that message in the composer for editing. The original message
 stays in the queue until you save, and its row is highlighted while you edit. The message's
 attachments appear above the text with a remove control, and new images can be added the usual way.
-The checkmark saves the queued message in place; **Cancel** on its row leaves it unchanged. Whatever
+The checkmark saves the queued message in place. **Cancel** on its row leaves it unchanged. Whatever
 you had typed in the composer before starting the edit is restored afterwards. If the queued
 message starts or is removed while you are editing, the edit ends: changed content moves into the
 composer when it is empty, and is discarded otherwise.
@@ -267,7 +267,7 @@ Type `/` for commands or `$` to add a skill from the selected environment and
 provider. On mobile, both are also available before starting a thread on
 **New task**.
 
-The slash menu also includes skills unless you turn off **Settings → Chats →
+The slash menu also includes skills unless you turn off **Settings > Chats >
 Show skills in slash menu**. Only skills enabled for the provider are listed.
 
 After you add or change skills, plugins, or MCP servers, use **Restart agent
@@ -319,45 +319,45 @@ the repository by text. Choose a result to insert it as a chip.
 
 Another thread can be context too. Type `@` followed by part of its title to pick one from
 the same server, or on web and desktop drag a thread out of the sidebar and drop it on the
-composer; a multi-selection drops together. The chip shows the thread's current title and
+composer. A multi-selection drops together. The chip shows the thread's current title and
 opens it when selected. Your prompt only carries a reference: the agent reads the thread's
 history on demand, so attaching a long thread costs nothing until the agent looks. Attaching a
 thread does not change it, and the agent cannot send messages to it unless you ask.
 
 Dropping a thread from another environment attaches a saved transcript file. The source
 environment must be connected and up to date. The transcript includes the visible history and
-saved text context at the time of the drop; later messages and the contents of attached files
+saved text context at the time of the drop. Later messages and the contents of attached files
 are not copied. The agent can read the saved transcript after the source disconnects. Normal
 file attachment limits apply.
 
 Images keep their thumbnail shelf above the text and also get a chip at your cursor, so you can
-say exactly which image you mean. Deleting an image chip leaves the image on the shelf; removing
+say exactly which image you mean. Deleting an image chip leaves the image on the shelf. Removing
 the thumbnail asks first when the image is still mentioned in your text, then removes both. Files
 exist only as chips: deleting a file's last chip removes the file from the message.
 
 Copy text that holds chips and paste it into another draft, in the same thread or another one,
 and the chips come along with what they point to. Images and files are fetched again from the
-environment they came from; while that happens the chip shows a dashed outline, and if it cannot
+environment they came from. While that happens the chip shows a dashed outline, and if it cannot
 complete Leonidas tells you and leaves the chip for you to remove or replace. A chip whose
-context is no longer available shows the same dashed outline; hover it for what to do.
+context is no longer available shows the same dashed outline. Hover it for what to do.
 
 Copying a message with the copy button, or copying text out of it, gives other apps readable
 Markdown with a link in place of each chip. Older messages that were sent before chips still
-show their context. Stashing a prompt keeps its chips and what they point to; restoring brings
+show their context. Stashing a prompt keeps its chips and what they point to. Restoring brings
 them back.
 
-On mobile, tap a chip to inspect its content. File references open the current file; attached
+On mobile, tap a chip to inspect its content. File references open the current file. Attached
 files show the copy that was attached to the message.
 
 ## Attached files
 
 Select a file chip in your draft or a sent message to preview it. Code and JSON use syntax
-highlighting; Markdown, HTML, CSV, and TSV offer rendered and raw views. Audio files have
-playback controls. Large text files show a limited preview; save the file to read it in full.
+highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. Audio files have
+playback controls. Large text files show a limited preview. Save the file to read it in full.
 
 On web and desktop, files open beside the conversation with the same controls as a workspace
 file: a header row with the view toggle, **Copy contents** and **Save file**. On mobile, documents
-open in the same file screen as workspace files; its menu holds **Copy contents**, **Save or
+open in the same file screen as workspace files. Its menu holds **Copy contents**, **Save or
 share** and **Open in file viewer**. Pictures, videos and PDFs keep their native viewers, and
 other document formats such as Word or Pages open in the device's own viewer when it has one.
 If nothing on the device can show a format, save or share it to open it elsewhere.
@@ -365,7 +365,7 @@ If nothing on the device can show a format, save or share it to open it elsewher
 ## Images and videos in messages
 
 Select an image or video attachment or link to preview it. Playback support depends
-on your browser or device; save an unsupported video to open it in another app.
+on your browser or device. Save an unsupported video to open it in another app.
 
 On web and desktop, right-click media to save it or copy its path or URL. On mobile,
 touch and hold an image or video thumbnail and choose **Save or share**. On iOS,
@@ -384,11 +384,11 @@ styles, or images from neighboring files.
 ## HTML and PDF files in the file viewer
 
 On web and desktop, HTML and PDF files open as rendered pages. Switch an HTML
-file to source view to read its markup; a link to a specific line opens source
+file to source view to read its markup. A link to a specific line opens source
 automatically. HTML previews cannot access your Leonidas session.
 
 The file viewer recognizes images, HTML, and PDF files by their filename extension,
 including filenames or folders containing `#` or `?`.
 
-On mobile, select a PDF attachment or link to open it. iOS uses the native viewer;
+On mobile, select a PDF attachment or link to open it. iOS uses the native viewer.
 Android opens a compatible installed file viewer.

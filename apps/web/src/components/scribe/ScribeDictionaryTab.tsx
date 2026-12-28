@@ -166,7 +166,7 @@ export function ScribeDictionaryTab({ environmentId, live }: ScribeTabProps) {
         rules.map((rule) => rule.wrong),
       ),
       rules.length === 1
-        ? `Word fix removed: “${rules[0]!.wrong}” to “${rules[0]!.correct}”`
+        ? `Word fix removed: "${rules[0]!.wrong}" to "${rules[0]!.correct}"`
         : `Removed ${plural(rules.length, "spelling", "spellings")}`,
       (current) => restoreSpellings(current, rules),
     );
@@ -196,7 +196,7 @@ export function ScribeDictionaryTab({ environmentId, live }: ScribeTabProps) {
             undoable(
               removeWords(dictionary, words),
               words.length === 1
-                ? `Removed “${words[0]}”`
+                ? `Removed "${words[0]}"`
                 : `Removed ${plural(words.length, "word", "words")}`,
               (current) => restoreWords(current, words),
             )
@@ -214,7 +214,7 @@ export function ScribeDictionaryTab({ environmentId, live }: ScribeTabProps) {
             if (await apply(acceptSuggestion(dictionary, item))) {
               toastManager.add({
                 type: "success",
-                title: `Word fix added: “${item.wrong}” to “${item.correct}”`,
+                title: `Word fix added: "${item.wrong}" to "${item.correct}"`,
               });
             }
           }}
@@ -361,7 +361,7 @@ function WordsPane(props: {
       </form>
       <p className="text-xs text-pretty text-muted-foreground">
         Scribe sends these words to the speech model as a hint, so it hears them right. Names and
-        rare terms help most. Common words such as “prompt” only use up space.
+        rare terms help most. Common words such as "prompt" only use up space.
       </p>
       {props.dictionary.vocabulary.length === 0 ? (
         <EmptyLine
@@ -397,7 +397,7 @@ function WordsPane(props: {
             </SelectionBar>
             {rows.length === 0 ? (
               <p className="border-t border-border px-3.5 py-3 text-sm text-muted-foreground">
-                No word matches “{query.trim()}”.
+                No word matches "{query.trim()}".
               </p>
             ) : (
               <ul className="grid border-t border-border sm:grid-cols-2">
@@ -475,10 +475,10 @@ function SuggestionsPane(props: {
             <li key={item.wrong} className="flex items-center gap-3 px-3.5 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-sm">
-                  <span className="text-muted-foreground">“{item.wrong}”</span>
+                  <span className="text-muted-foreground">"{item.wrong}"</span>
                   <span aria-hidden> → </span>
                   <span className="sr-only"> becomes </span>
-                  <span className="font-medium">“{item.correct}”</span>
+                  <span className="font-medium">"{item.correct}"</span>
                 </p>
                 {item.example ? <SuggestionExample example={item.example} /> : null}
                 <p
@@ -491,14 +491,14 @@ function SuggestionsPane(props: {
                 </p>
               </div>
               <IconButton
-                label={`Accept: always change “${item.wrong}” to “${item.correct}”`}
+                label={`Accept: always change "${item.wrong}" to "${item.correct}"`}
                 disabled={props.busy}
                 onClick={() => void props.onAccept(item)}
               >
                 <CheckIcon aria-hidden />
               </IconButton>
               <IconButton
-                label={`Reject “${item.wrong}”`}
+                label={`Reject "${item.wrong}"`}
                 disabled={props.busy}
                 onClick={() => props.onReject(item)}
               >

@@ -39,7 +39,7 @@ export function addVocabulary(dictionary: ScribeDictionary, word: string): Dicti
   const term = word.trim();
   if (!term) return { ok: false, message: "Type a word first." };
   if (dictionary.vocabulary.some((item) => lower(item) === lower(term))) {
-    return { ok: false, message: `“${term}” is already in your word list.` };
+    return { ok: false, message: `"${term}" is already in your word list.` };
   }
   if (dictionary.vocabulary.length >= VOCABULARY_CAP) {
     return {
@@ -107,7 +107,7 @@ export const fineKey = (correct: string, wrong: string) => `${lower(wrong)}\u000
 /** One plain sentence on why a spelling is flagged. */
 export function flagReason(flag: NormalWordFlag, correct: string): string {
   const what = flag.kind === "name" ? "A first name" : "A common English word";
-  return `${what}. Every “${flag.wrong}” you say becomes “${correct}”.`;
+  return `${what}. Every "${flag.wrong}" you say becomes "${correct}".`;
 }
 
 /** A word still has a flag the person has not accepted. */

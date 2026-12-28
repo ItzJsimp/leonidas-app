@@ -729,7 +729,7 @@ function EventRouter({
       toastManager.add({
         type: "success",
         title: "Keybindings updated",
-        description: "Keybindings configuration reloaded successfully.",
+        description: "Leonidas loaded your new shortcuts.",
       });
       return;
     }

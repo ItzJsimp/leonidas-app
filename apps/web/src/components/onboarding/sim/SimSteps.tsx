@@ -161,7 +161,7 @@ export function SimAiosStep({
       <h1 className={H1}>Give your AI a memory</h1>
       <p className={LEDE}>
         This step is optional. Your AI starts every chat knowing who you are and what you work on.
-        It reads a few plain text files first (an “AIOS”). Leonidas can build them with you.
+        It reads a few plain text files first (an "AIOS"). Leonidas can build them with you.
       </p>
       <ScrollArea scrollFade className={SCROLL}>
         <div className="space-y-4 pr-3">
@@ -200,7 +200,7 @@ export function SimAiosStep({
               <div className="flex items-center gap-3">
                 <Button
                   onClick={() =>
-                    onLeave("Started the “Set up my AI memory” chat (leaves the wizard)")
+                    onLeave('Started the "Set up my AI memory" chat (leaves the wizard)')
                   }
                 >
                   Start the setup chat

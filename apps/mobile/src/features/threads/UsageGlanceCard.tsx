@@ -143,9 +143,9 @@ export function UsageGlanceCard(props: {
             <Text className="pb-2 text-xs text-foreground-muted">{context}</Text>
             {usage ? (
               <Text className="pb-2 text-xs text-foreground-muted">
-                Input {usage.inputTokens?.toLocaleString() ?? "—"} · Cached{" "}
-                {usage.cachedInputTokens?.toLocaleString() ?? "—"} · Output{" "}
-                {usage.outputTokens?.toLocaleString() ?? "—"}
+                Input {usage.inputTokens?.toLocaleString() ?? "n/a"} · Cached{" "}
+                {usage.cachedInputTokens?.toLocaleString() ?? "n/a"} · Output{" "}
+                {usage.outputTokens?.toLocaleString() ?? "n/a"}
               </Text>
             ) : null}
             {accounts.slice(0, 5).map((account) => (

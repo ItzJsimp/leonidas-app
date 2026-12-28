@@ -412,7 +412,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     term: "web app",
     level: "new",
     plain: "A program you use in your browser, with nothing to install.",
-    example: "Google Docs is a web app, so you just sign in.",
+    example: "Google Docs is a web app, so you only sign in.",
   },
   {
     id: "pwa",
@@ -451,7 +451,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     term: "clipboard",
     level: "new",
     plain: "The hidden spot where your computer holds the last thing you copied.",
-    example: "I put the command on your clipboard, so just paste it.",
+    example: "I put the command on your clipboard, so paste it.",
   },
   {
     id: "csv",
@@ -867,7 +867,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     forms: ["flaky"],
     level: "learning",
     plain: "An automatic check that sometimes passes and sometimes fails for no clear reason.",
-    example: "That one is a flaky test, so just run it again.",
+    example: "That one is a flaky test, so run it again.",
   },
   {
     id: "regression",
@@ -1222,7 +1222,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     term: "PostgreSQL",
     forms: ["Postgres"],
     level: "learning",
-    plain: "A powerful free system for storing and querying big sets of structured information.",
+    plain: "A free system for storing and querying big sets of structured information.",
     example: "Most big web apps use PostgreSQL.",
   },
   {
@@ -1697,7 +1697,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     term: "parallelism",
     forms: ["parallel processing"],
     level: "pro",
-    plain: "Doing several jobs at the very same moment on different chips or cores.",
+    plain: "Doing several jobs at the same moment on different chips or cores.",
     example: "Parallelism uses all eight cores to speed up the export.",
   },
   {
@@ -1890,7 +1890,7 @@ export const TECH_WORDS: readonly WordEntry[] = [
     term: "RPC",
     forms: ["remote procedure call"],
     level: "pro",
-    plain: "Calling a function that actually runs on another computer, as if it were local.",
+    plain: "Calling a function that runs on another computer, as if it were local.",
     example: "The app uses an RPC to ask the other machine for the total.",
   },
   {

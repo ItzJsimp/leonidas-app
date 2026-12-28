@@ -31,7 +31,7 @@ export function TerminalContextInlineChip(props: TerminalContextInlineChipProps)
               {terminalLabel}
             </span>
             <span className="ml-auto shrink-0 text-secondary-label text-xs">
-              {lineStart === lineEnd ? `Line ${lineStart}` : `Lines ${lineStart}–${lineEnd}`}
+              {lineStart === lineEnd ? `Line ${lineStart}` : `Lines ${lineStart} to ${lineEnd}`}
             </span>
           </div>
           <pre

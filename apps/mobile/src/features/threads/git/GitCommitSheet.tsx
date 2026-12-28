@@ -96,7 +96,7 @@ export function GitCommitSheet(_props: GitCommitSheetProps) {
       >
         {isDefaultRef ? (
           <Text className="text-sm text-warning-foreground">
-            You’re on the default branch. You can create a new branch when committing.
+            You're on the default branch. You can create a new branch when committing.
           </Text>
         ) : null}
         <View className="gap-2">

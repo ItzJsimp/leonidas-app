@@ -1,6 +1,6 @@
 # Appearance and themes
 
-On web and desktop, open **Settings → Appearance** to choose a theme and follow the system
+On web and desktop, open **Settings > Appearance** to choose a theme and follow the system
 appearance or stay in light or dark mode. To use different themes for light and dark mode, select
 the corresponding preview within each theme. Appearance preferences are saved separately on each
 device or browser.
@@ -9,9 +9,9 @@ On web and desktop, use **Change theme** in the command palette to select a them
 Press **Cmd+Option+A** on macOS or **Ctrl+Alt+A** on Windows/Linux to open the theme picker directly.
 Use **Change appearance** in the command palette to choose System, Light, or Dark independently of
 the theme. **Cmd+Option+Shift+A** on macOS or **Ctrl+Alt+Shift+A** on Windows/Linux cycles through
-those modes. Customize these shortcuts under **Settings → Shortcuts**.
+those modes. Customize these shortcuts under **Settings > Shortcuts**.
 
-On mobile, open **Settings → Appearance**. Mobile has its own themes and text,
+On mobile, open **Settings > Appearance**. Mobile has its own themes and text,
 code, and terminal preferences. It does not follow environment themes or defaults.
 
 On Android 12 or newer, choose the **Material You** theme in Appearance to use colors from
@@ -31,10 +31,10 @@ applies to the web and desktop clients.
 
 ## Math
 
-Turn on **Render math** in **Settings → Appearance** to typeset LaTeX in messages and Markdown
+Turn on **Render math** in **Settings > Appearance** to typeset LaTeX in messages and Markdown
 previews on web, desktop, and mobile. It reads `$…$`, `$$…$$`, `\(…\)`, and `\[…\]`, outside of code.
 Fenced `math` blocks also render. Formulas work in tables, including absolute-value bars.
-Dollar amounts such as `$5 and $10` stay text; write `\$` to keep any other dollar sign literal.
+Dollar amounts such as `$5 and $10` stay text. Write `\$` to keep any other dollar sign literal.
 Wide formulas scroll horizontally while the surrounding text wraps. Copying a formula or
 exporting a table preserves the TeX.
 
@@ -44,7 +44,7 @@ preference is saved separately on each device.
 ## Motion
 
 The main sidebar, right panel, and terminal drawer open and close immediately by default. Set
-**Settings → Appearance → Motion** to **Full** to add motion, unless reduced motion is enabled in
+**Settings > Appearance > Motion** to **Full** to add motion, unless reduced motion is enabled in
 your operating system. **Off** stops all animation. Moving between threads always snaps to the selected thread's panel state
 without replaying its transitions.
 
@@ -59,7 +59,7 @@ change. Export your theme as JSON to share it.
 Environment themes and defaults come from the server serving your web app or the desktop app's
 main local environment. app.t3.codes and additional connections do not use them.
 
-Select a published theme in **Settings → Appearance** to follow its palette as the server updates
+Select a published theme in **Settings > Appearance** to follow its palette as the server updates
 it. **Duplicate** makes an independent copy you can edit. A saved custom theme with the same ID
 takes precedence. If the server stops publishing the selected theme, Leonidas falls back to its
 standard theme.
@@ -70,8 +70,8 @@ Run this on the server to set a default and switch connected clients to it:
 t3 theme set nightfall
 ```
 
-Clients that are offline apply it when they reconnect. Each client applies the setting once;
-choosing another theme afterward sticks until the next `t3 theme set`. Run the command again to
+Clients that are offline apply it when they reconnect. Each client applies the setting once.
+Choosing another theme afterward sticks until the next `t3 theme set`. Run the command again to
 reapply it, even if the name is unchanged.
 
 `t3 theme clear` removes the default without changing anyone's current theme. `t3 theme show` lists

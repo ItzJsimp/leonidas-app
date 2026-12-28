@@ -6,7 +6,7 @@ machine. That machine must stay running and reachable while you work.
 ## T3 Connect
 
 T3 Connect makes an environment available to your other devices without setting
-up router forwarding. In the desktop app on the host, open **Settings →
+up router forwarding. In the desktop app on the host, open **Settings >
 Connections**, sign in, and enable **T3 Connect** for that environment.
 
 For a command-line host, run:
@@ -16,7 +16,7 @@ t3 connect
 ```
 
 Follow the sign-in instructions. Setup offers a
-[background service](./background-service.md); if you decline it, start the
+[background service](./background-service.md). If you decline it, start the
 server with `t3 serve`. Saving your sign-in alone does not make the machine
 reachable.
 
@@ -29,14 +29,14 @@ an OAuth callback port.
 
 T3 Connect renews access credentials when needed without disconnecting a healthy
 connection. Pull request diffs and provider settings keep working after the
-previous credential expires. A failed renewal affects that request; it does not
+previous credential expires. A failed renewal affects that request. It does not
 disconnect an otherwise healthy conversation.
 
 ## Pair over a LAN or private network
 
 Use direct pairing when the other device can reach the host's network address.
 
-On a desktop host, open **Settings → Computers**, enable **Network access**,
+On a desktop host, open **Settings > Computers**, enable **Network access**,
 then create a pairing link using an address the other device can reach. Changing
 network access restarts the desktop app. You can turn it off in the same place.
 
@@ -54,12 +54,12 @@ t3 pair
 ```
 
 Scan the QR code on your phone or paste the pairing URL into **Add environment**
-in the receiving app. Connection settings are under **Settings → Computers**
-on web and desktop and **Settings → Computers** on mobile. A loopback address
+in the receiving app. Connection settings are under **Settings > Computers**
+on web and desktop and **Settings > Computers** on mobile. A loopback address
 such as `127.0.0.1` reaches only the device opening the link.
 
 Pairing authorizes that device for future connections. Use a fresh one-time link
-for each new device; you do not need the original token to reconnect. Links
+for each new device. You do not need the original token to reconnect. Links
 created in Settings can only be copied from the client that created them while
 its Connections page stays open. If you leave or reload that page, create
 another link to share.
@@ -80,7 +80,7 @@ machine's current LAN and Tailscale addresses and adds them as routes, so
 pairing once through T3 Connect is enough to use the LAN at home. When the
 machine's LAN address changes, for example after it joins another Wi-Fi network,
 the learned route follows it. The machine must allow network access for its LAN
-address to be learned. You can reorder a learned route, but not remove it; it
+address to be learned. You can reorder a learned route, but not remove it. It
 goes away with the route it was learned through, or when the machine stops
 reporting that address.
 
@@ -91,22 +91,22 @@ later route, Leonidas checks the earlier ones when your network changes, when yo
 return to the app, and every minute, and moves back as soon as one works.
 
 On web and desktop, select the route count under the machine's name in
-**Settings → Computers** to see its routes. Drag a route to change the order,
-or remove it. On mobile, open the machine under **Settings → Computers** and
-choose **Edit**. Signing out of T3 Connect removes only that route; a machine
+**Settings > Computers** to see its routes. Drag a route to change the order,
+or remove it. On mobile, open the machine under **Settings > Computers** and
+choose **Edit**. Signing out of T3 Connect removes only that route. A machine
 you can still reach another way stays saved.
 
 Open **Permissions** next to **Routes** in web or desktop, or **Your permissions**
 in the mobile route details, to see what your current connection can do on that
 environment. For a remote environment, this is in its route details. Permissions
-shown there apply only to the route marked **In use**; other routes are not
+shown there apply only to the route marked **In use**. Other routes are not
 checked. Direct pairing and T3 Connect have separate sessions and may grant
 different permissions.
 
 ### Balance new threads across machines
 
 Auto balance is off by default. On web and desktop, enable it in
-**Settings → Computers → Share work between computers** to automatically choose a machine for
+**Settings > Computers > Share work between computers** to automatically choose a machine for
 new threads in projects grouped across connected environments. The section
 appears once two or more machines are switched on.
 Each machine starts at **Normal**. Choose **Prefer** to favor it when it has CPU and
@@ -124,7 +124,7 @@ Mobile keeps its manual environment selection.
 ### Tailscale HTTPS
 
 Join both devices to the same tailnet. In the desktop app, enable **Tailscale
-HTTPS** in **Settings → Computers**. Turn it off there to remove that route.
+HTTPS** in **Settings > Computers**. Turn it off there to remove that route.
 
 To start a command-line server with Tailscale HTTPS:
 
@@ -152,7 +152,7 @@ If that port is already in use, choose another with
 ### Hosted web app
 
 [app.t3.codes](https://app.t3.codes) needs an HTTPS endpoint. It connects directly
-to your server; a hosted pairing link does not make an unreachable backend
+to your server. A hosted pairing link does not make an unreachable backend
 reachable or convert HTTP to HTTPS.
 
 For a plain HTTP LAN endpoint, use the direct pairing URL in a browser that can
@@ -161,7 +161,7 @@ scheme uses HTTP, so include `https://` when your server uses HTTPS.
 
 ## Desktop-managed SSH
 
-In the desktop app, open **Settings → Computers → Add computer**, choose
+In the desktop app, open **Settings > Computers > Add computer**, choose
 **SSH**, and enter a host or SSH alias such as `user@example.com`. Leonidas starts
 or reuses a server there and opens the port forward for you. Projects, provider
 credentials, and agent work stay on the remote machine.
@@ -170,19 +170,19 @@ The remote host must be Linux or an Apple Silicon Mac with `curl` or `wget`,
 `tar`, `sha256sum` or `shasum`, and [provider setup](./install.md#providers).
 The first launch downloads Leonidas's server to `~/.t3/runtime` on the host, so
 it takes longer than later ones.
-Provider CLIs must be on the `PATH` of a non-interactive login shell there;
-check with:
+Provider CLIs must be on the `PATH` of a non-interactive login shell there.
+Check with:
 
 ```bash
 ssh user@example.com 'sh -lc "command -v claude codex"'
 ```
 
 If SSH reconnecting fails after an app update, retry the launch once. Removing
-the connection stops a server that Leonidas launched; a server that was already
+the connection stops a server that Leonidas launched. A server that was already
 running is left alone.
 
 Each desktop app keeps one session on the host for its SSH connection and reuses
-it when it reconnects. Revoke sessions you no longer use in **Settings →
+it when it reconnects. Revoke sessions you no longer use in **Settings >
 Connections** on the host, or on a headless host with `t3 auth session list` and
 `t3 auth session revoke <id>`. A desktop that can still sign in over SSH pairs
 again on its next connect.
@@ -233,7 +233,7 @@ The server shows the exact line for how you started it, such as
 `sudo npx t3 browser setup`, and keeps your `PATH` when Node is installed only
 for your user. Where `t3` is not on your `PATH`, such as with only the
 desktop app installed, it names the full path of the app's own `t3` instead. It allows Chrome's sandbox with an AppArmor profile and installs
-any missing libraries and system fonts with apt; pages that load without text
+any missing libraries and system fonts with apt. Pages that load without text
 can mean the host has no fonts. It is safe to run again. Without `sudo`, it only
 reports what it would change.
 
@@ -248,9 +248,9 @@ threads on an environment through its MCP server. See
 
 ## Manage or revoke access
 
-On the host, **Settings → Computers** lets authorized administrators create
+On the host, **Settings > Computers** lets authorized administrators create
 pairing links and revoke client sessions. Revoking an unused link prevents new
-pairings; revoke a device's session to remove its existing access. Command-line
+pairings. Revoke a device's session to remove its existing access. Command-line
 management is available through `t3 auth --help`.
 
 A session with an open connection stays listed after its access credential
@@ -263,7 +263,7 @@ npx t3 pair --scope orchestration:read --scope relay:read
 ```
 
 The selected scopes replace the default permissions. The same option works with
-`npx t3 auth pairing create` and `npx t3 auth session issue`; each command's
+`npx t3 auth pairing create` and `npx t3 auth session issue`. Each command's
 `--help` lists the available scopes. Without `--scope`, pairing tokens and issued
 bearer sessions get every permission, including managing access and T3 Connect.
 A terminal or a full-access agent on the host can reach those as well, so a
@@ -273,12 +273,12 @@ and `orchestration:operate`.
 To change an existing client's permissions, create a fresh pairing link with the
 scopes it needs. In a browser opened directly on the environment, open that link
 to replace the browser's current grant. For mobile or a saved remote environment
-in web or desktop, use **Add Environment** with the fresh link or code; pairing
+in web or desktop, use **Add Environment** with the fresh link or code. Pairing
 the same environment replaces its saved grant. Reconnecting alone does not change
 permissions.
 
 Grouping checkouts does not combine their permissions. Shared project settings
-require `orchestration:operate` on every member environment; actions on one
+require `orchestration:operate` on every member environment. Actions on one
 checkout use that checkout's permissions.
 
 `source-control:write` covers direct Git and pull request changes made from the
@@ -300,16 +300,16 @@ local changes. Add `filesystem:write` to allow editing files or saving plans to
 the workspace. These scopes control direct file access from the client.
 
 To remove an environment from T3 Connect, open your account menu's **T3 Connect**
-page, or **Settings → Remote access account** on mobile, and choose **Deregister**. This
+page, or **Settings > Remote access account** on mobile, and choose **Deregister**. This
 revokes its cloud access and frees its host space even when the environment is
 offline or has been wiped. When T3 Connect rejects a host's link, the host
 shows that it was removed from T3 Connect. To link it again, turn on
-**T3 Connect** in **Settings → Computers** on a desktop host, or run
+**T3 Connect** in **Settings > Computers** on a desktop host, or run
 `t3 connect link` on a command-line host and then restart Leonidas there. A
 command-line host that released its tunnel when it last stopped may link itself
-again on its next start; run `t3 connect unlink` on that host to keep it off.
+again on its next start. Run `t3 connect unlink` on that host to keep it off.
 Removing an environment from a device's connection settings only forgets it on
-that device; it stays registered to your account.
+that device. It stays registered to your account.
 
 When idle tunnel cleanup is enabled, T3 Connect removes a linked environment's
 tunnel after it stays offline for several minutes. The environment stays linked
@@ -320,10 +320,10 @@ usually runs five to ten minutes after the tunnel goes down.
 T3 Connect also removes the tunnel of an environment running an older version of
 Leonidas once it has been offline for seven days. That environment shows a message
 asking you to update. Start Leonidas on that computer and update it to the latest
-version; it reconnects at the same address without pairing again.
+version. It reconnects at the same address without pairing again.
 
 On a command-line host, `t3 connect unlink` disables exposure while retaining
-your login; `t3 connect logout` also clears that login. Background-service
+your login. `t3 connect logout` also clears that login. Background-service
 [removal](./background-service.md#manage-the-service) is separate.
 
 Treat pairing URLs and authorization codes as passwords. Do not include them in
@@ -338,7 +338,7 @@ error, where the problem is, and how to fix it.
 ## Using the Desktop App as a Remote Only
 
 If a computer should only drive work running elsewhere, turn off its local environment. In the
-desktop app, open **Settings → Computers** and switch off **Local
+desktop app, open **Settings > Computers** and switch off **Local
 environment**. Leonidas restarts without a local server: no local agents or terminals run, WSL
 backends stay off, and other devices can no longer connect to this computer. Your projects,
 history, and saved connections are kept, and you keep working through pairing, T3 Connect, or SSH.

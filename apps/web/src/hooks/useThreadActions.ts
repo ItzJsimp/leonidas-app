@@ -128,7 +128,7 @@ export class ThreadAutoSettleOptOutUnsupportedError extends Schema.TaggedError<T
   },
 ) {
   override get message(): string {
-    return "This computer cannot turn off “Mark as done by itself” for one chat yet. Update Leonidas on that computer to use it.";
+    return 'This computer cannot turn off "Mark as done by itself" for one chat yet. Update Leonidas on that computer to use it.';
   }
 }
 

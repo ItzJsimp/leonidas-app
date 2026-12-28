@@ -76,7 +76,7 @@ function T3ConnectEnvironmentRow(props: {
             >
               <h4 className="text-sm leading-4.5 font-semibold text-foreground">Remove computer</h4>
               <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
-                “{environment.label}” will be removed from this account.
+                "{environment.label}" will be removed from this account.
               </p>
               <p className="mt-4 max-w-xl text-xs leading-4.5 text-muted-foreground">
                 Remote access to this computer will stop. Leonidas removes any managed tunnel and

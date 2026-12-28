@@ -6,7 +6,7 @@ own models, tools, and sign-in, while Leonidas provides projects, threads, check
 delegation.
 
 Google Antigravity is available through its official `antigravity-acp` Registry entry. Add it like
-any other Registry agent; it does not need an Antigravity-specific Leonidas provider.
+any other Registry agent. It does not need an Antigravity-specific Leonidas provider.
 
 Leonidas prefers the current ACP v2 preview protocol and uses its richer messages, usage, plans,
 configuration, compaction, and agent-terminal updates when the agent supports them. It also
@@ -19,22 +19,22 @@ provider instance's environment overrides to use ACP v1.
 
 ## Add an agent
 
-1. Open **Settings → AI accounts**.
+1. Open **Settings > AI accounts**.
 2. Select **Connect an account**, then **Advanced setup**, and search the ACP Registry.
 3. Search for the agent and select **Add** on its result.
 4. Confirm the name and instance ID, then complete the agent's sign-in step.
 
 Search only shows agents that can run on the connected server. Registry agents are third-party
-code; review an agent's source and license before adding it.
+code. Review an agent's source and license before adding it.
 
 ## Add a local command
 
-In **Settings → AI accounts → Connect an account → Advanced setup**, set **ACP source** to **Local command**. Enter the executable
+In **Settings > AI accounts > Connect an account > Advanced setup**, set **ACP source** to **Local command**. Enter the executable
 name or path on the selected environment, add one literal argument per row, and choose a display
 name. For DeepSeek Harness, use `dsh` with arguments `--profile` and `acp`.
 
-Local commands require no registry entry or download. Environment overrides apply to the command;
-credentials and skills remain managed by the installed agent or its wrapper. Models and reasoning
+Local commands require no registry entry or download. Environment overrides apply to the command.
+Credentials and skills remain managed by the installed agent or its wrapper. Models and reasoning
 options come from ACP, including model IDs that contain JSON. Leonidas launches the executable directly
 without expanding shell expressions.
 
@@ -44,7 +44,7 @@ Registry agents always run on the machine that hosts your Leonidas server. That 
 connect through `app.t3.codes`, T3 Connect, or a relay.
 
 Agents install under `tools/<agent-id>/<version>/` inside Leonidas data folder. Leonidas verifies SHA-256 when the Registry entry
-provides one; entries without a checksum retain the Registry's HTTPS distribution guarantee.
+provides one. Entries without a checksum retain the Registry's HTTPS distribution guarantee.
 Registry `npx` and `uvx` packages use T3-owned npm prefixes and Python tool directories at the exact
 version published by the Registry. Their commands are available in a new server terminal for
 sign-in and direct use. Removing an agent's last provider instance removes T3-managed binary files
@@ -52,9 +52,9 @@ but keeps package installs. To use an existing local binary, set **Executable ov
 
 ## Signing in
 
-Open the agent's account section in **Settings → AI accounts** on web or desktop. Choose
+Open the agent's account section in **Settings > AI accounts** on web or desktop. Choose
 **Sign in** and, if the agent offers several methods, select one. For an installed, configured
-provider, mobile also offers **Settings → AI accounts**.
+provider, mobile also offers **Settings > AI accounts**.
 
 Browser sign-in shows the agent's URL and waits for you to open or copy it before telling the
 agent to proceed. The page opens on your device, while the agent runs on the environment.
@@ -69,7 +69,7 @@ A configured environment or agent home applies to both sign-in and chat.
 If the agent advertises logout, choose **Sign out**. Changing a shared agent login stops running
 threads for instances of that same agent on the environment. Thread history and workspace files
 are kept. ACP does not describe account isolation, so adding another instance does not guarantee
-a separate account; use the agent's own configuration to isolate accounts when supported.
+a separate account. Use the agent's own configuration to isolate accounts when supported.
 
 If an agent cannot complete its advertised flow remotely, its CLI remains available on the
 server. For example, Codex supports `codex login --device-auth`, and Grok Build supports
@@ -99,8 +99,8 @@ including when another client performs the import.
 
 The thread keeps the native session's title and last-update value as provider metadata without
 overwriting a title you set in Leonidas. Agents that report ACP context usage drive the composer's
-context meter and cumulative cost metadata. Text resources and links render as assistant output;
-binary resources, images, and audio that Leonidas cannot render yet appear as explicit placeholders
+context meter and cumulative cost metadata. Text resources and links render as assistant output.
+Binary resources, images, and audio that Leonidas cannot render yet appear as explicit placeholders
 instead of disappearing.
 
 ## Permissions and terminals

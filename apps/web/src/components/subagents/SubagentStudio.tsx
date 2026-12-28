@@ -114,7 +114,7 @@ export function SubagentStudio() {
             Team
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Agents that any chat can call. A free-tier model starts at once; a confirm-tier model
+            Agents that any chat can call. A free-tier model starts at once. A confirm-tier model
             asks you first.
             {catalog.dataUpdatedAt <= 0 ? null : (
               <span className="ms-1 tabular-nums">

@@ -61,7 +61,7 @@ describe("vocabulary", () => {
     expect(added.ok && added.dictionary.vocabulary).toEqual(["Gersi", "Leonidas"]);
     expect(addVocabulary(dict, "gersi")).toEqual({
       ok: false,
-      message: "“gersi” is already in your word list.",
+      message: '"gersi" is already in your word list.',
     });
     expect(addVocabulary(dict, "   ")).toEqual({ ok: false, message: "Type a word first." });
   });

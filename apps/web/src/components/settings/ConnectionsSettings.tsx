@@ -2009,7 +2009,9 @@ function CloudLinkRow({
     return (
       <SettingsRow
         title={<TermHint hint="Uses the T3 Connect service.">Remote access</TermHint>}
-        description="To change these settings, connect with both the “View remote access” and “Manage remote access” permissions."
+        description={
+          'To change these settings, connect with both the "View remote access" and "Manage remote access" permissions.'
+        }
       />
     );
   }

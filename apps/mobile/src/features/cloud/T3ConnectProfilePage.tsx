@@ -37,7 +37,7 @@ function endpointLabel(environment: RelayClientEnvironmentRecord): string {
 
 function confirmDeregister(environment: RelayClientEnvironmentRecord, onConfirm: () => void) {
   const title = "Remove computer?";
-  const message = `“${environment.label}” will be removed from this account. Remote access will stop. Its remote access connection will be removed. Local connections on your devices will stay.`;
+  const message = `"${environment.label}" will be removed from this account. Remote access will stop. Its remote access connection will be removed. Local connections on your devices will stay.`;
   if (process.env.EXPO_OS === "ios") {
     Dialog.alert(title, message, [
       { text: "Cancel", style: "cancel" },

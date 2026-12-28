@@ -30,7 +30,7 @@ password setting, the local server uses `OPENCODE_SERVER_PASSWORD` from its
 environment.
 
 To use an existing OpenCode server, set **Server URL** and its password in provider
-settings. Leonidas uses only that configured password for an external server; it
+settings. Leonidas uses only that configured password for an external server. It
 does not forward a local `OPENCODE_SERVER_PASSWORD`. If connection or version checks
 fail, check the URL, credentials, and OpenCode version, then refresh provider status.
 
@@ -42,7 +42,7 @@ session.
 OpenCode follows the shared [permission modes](./permission-modes.md). **Auto** has
 the same rules as **Supervised** because OpenCode has no AI approval reviewer.
 Environment files such as `.env` and `.env.local` need approval in restricted
-modes even though normal file reads do not; `.env.example` is allowed.
+modes even though normal file reads do not. `.env.example` is allowed.
 
 **Allow for workspace** applies to matching requests in other OpenCode sessions
 using the same workspace. It is broader than the current thread, especially on a
@@ -53,7 +53,7 @@ does not stop the whole turn.
 
 After changing an OpenCode login or configuration, use **Refresh provider status**
 in **Settings > AI services** for that environment. On mobile, use **Refresh models**
-in the thread settings. Reconnecting also refreshes the catalog; periodic provider
+in the thread settings. Reconnecting also refreshes the catalog. Periodic provider
 health checks do not.
 
 Credential changes are read on refresh. Native OpenCode configuration can remain

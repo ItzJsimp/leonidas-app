@@ -24,7 +24,7 @@ export function TaskConflictBanner(props: {
       className="flex flex-col gap-2 border-b border-border bg-warning/8 px-3 py-2 text-sm"
     >
       <p className="font-medium">
-        “{current.title}” changed while you were editing. Your change was not saved.
+        "{current.title}" changed while you were editing. Your change was not saved.
       </p>
       {rows.length > 0 ? (
         <dl className="grid grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-1 text-xs max-sm:grid-cols-1">
