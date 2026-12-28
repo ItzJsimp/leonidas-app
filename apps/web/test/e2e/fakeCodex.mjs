@@ -162,6 +162,36 @@ async function scriptedTurn(id, params, prompt) {
   write({ method: "turn/completed", params: { threadId, turn: { ...turn, status: "completed" } } });
 }
 
+// "Write 60 lines" answers slowly, one paragraph at a time, so a test can scroll while text arrives.
+async function slowTurn(id, params, lines) {
+  const { threadId } = params;
+  const turn = { id: NodeCrypto.randomUUID(), items: [], itemsView: "notLoaded", error: null };
+  write({ id, result: { turn: { ...turn, status: "inProgress" } } });
+  write({ method: "turn/started", params: { threadId, turn: { ...turn, status: "inProgress" } } });
+  const item = {
+    type: "agentMessage",
+    id: `msg-${NodeCrypto.randomUUID()}`,
+    phase: "final_answer",
+  };
+  const on = { threadId, turnId: turn.id };
+  write({
+    method: "item/started",
+    params: { ...on, item: { ...item, text: "" }, startedAtMs: Date.now() },
+  });
+  let text = "";
+  for (let line = 1; line <= lines; line++) {
+    const delta = `Line ${line} of ${lines}.\n\n`;
+    text += delta;
+    write({ method: "item/agentMessage/delta", params: { ...on, itemId: item.id, delta } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  write({
+    method: "item/completed",
+    params: { ...on, item: { ...item, text }, completedAtMs: Date.now() },
+  });
+  write({ method: "turn/completed", params: { threadId, turn: { ...turn, status: "completed" } } });
+}
+
 NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, method, params, result } = JSON.parse(line);
   if (id === undefined) return;
@@ -174,6 +204,11 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
   const prompt = (params?.input ?? []).map((part) => part.text ?? "").join("\n");
   if (method === "turn/start" && /^(Start helpers|Goal): /m.test(prompt)) {
     void scriptedTurn(id, params, prompt);
+    return;
+  }
+  const lines = method === "turn/start" ? /^Write (\d+) lines/m.exec(prompt)?.[1] : undefined;
+  if (lines !== undefined) {
+    void slowTurn(id, params, Number(lines));
     return;
   }
   const recorded = repliesByMethod.get(method);
