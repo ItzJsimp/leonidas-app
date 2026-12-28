@@ -7,7 +7,7 @@ import {
   wordById,
   wordMatcherFor,
 } from "./wordHelp.logic";
-import { isNewFinishedReply } from "./wordsAsk";
+import { isNewFinishedReply, scanOnce } from "./wordsAsk";
 
 const matcher = wordMatcherFor("learning");
 const answer = (words: unknown) => `Sure! ${JSON.stringify({ words })} done`;
@@ -74,5 +74,36 @@ describe("isNewFinishedReply", () => {
     expect(isNewFinishedReply({ streaming: true, updatedAt: "2026-12-18T20:01:00Z" }, opened)).toBe(
       false,
     );
+  });
+});
+
+describe("scanOnce", () => {
+  const failed = { status: "failed", answer: null } as const;
+  const answered = { status: "answered", answer: "{}" } as const;
+
+  it("scans a failed reply one more time, then stops", async () => {
+    let calls = 0;
+    const ask = async () => {
+      calls += 1;
+      return failed;
+    };
+    await Promise.all([scanOnce("a", ask), scanOnce("a", ask)]);
+    expect(calls).toBe(1);
+    await scanOnce("a", ask);
+    await scanOnce("a", ask);
+    expect(calls).toBe(2);
+  });
+
+  it("never repeats a scan that worked or has no model", async () => {
+    for (const result of [answered, { status: "not-set-up", answer: null } as const]) {
+      let calls = 0;
+      const ask = async () => {
+        calls += 1;
+        return result;
+      };
+      await scanOnce(result.status, ask);
+      await scanOnce(result.status, ask);
+      expect(calls).toBe(1);
+    }
   });
 });

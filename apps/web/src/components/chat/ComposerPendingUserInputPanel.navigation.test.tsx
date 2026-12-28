@@ -367,11 +367,11 @@ it("advances custom typed answers with Enter/Next on earlier steps and submits o
     const refreshed = renderer!.root
       .findAllByType("textarea")
       .find((el) => el.props["data-pending-user-input-custom-input"] !== undefined)!;
-    refreshed.props.onKeyDown({
-      key: "Enter",
-      shiftKey: false,
-      preventDefault: vi.fn(),
-    });
+    const enter = { key: "Enter", shiftKey: false, preventDefault: vi.fn() };
+    // Enter that picks an IME word is not a submit.
+    refreshed.props.onKeyDown({ ...enter, nativeEvent: { isComposing: true } });
+    expect(onSubmit).not.toHaveBeenCalled();
+    refreshed.props.onKeyDown({ ...enter, nativeEvent: { isComposing: false } });
   });
   expect(onSubmit).toHaveBeenCalledWith(
     {
