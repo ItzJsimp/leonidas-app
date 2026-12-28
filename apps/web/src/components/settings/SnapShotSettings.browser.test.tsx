@@ -51,8 +51,8 @@ vi.mock(import("../../hooks/useSettings"), async (original) => {
   };
   return {
     ...(await original()),
-    useClientSettings: (() =>
-      useSyncExternalStore(subscribe, () => settingsStore.current)) as never,
+    useClientSettings: ((select = (settings: unknown): unknown => settings) =>
+      select(useSyncExternalStore(subscribe, () => settingsStore.current))) as never,
     updateClientSettings: settingsStore.update as never,
   };
 });

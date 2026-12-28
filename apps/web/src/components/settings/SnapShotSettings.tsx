@@ -408,6 +408,7 @@ export function SnapShotSettings() {
         <SettingsUnavailableGroup message={unavailableMessage}>
           <SettingsRow
             {...searchableSetting("snip-shortcut")}
+            onResetSetting={save}
             description={`Press ${snipShortcutLabel} in any app to snip. The image goes to your chat and clipboard.`}
             status={
               settings.snipShortcutEnabled ? (state?.snipShortcutMessage ?? undefined) : undefined
@@ -423,6 +424,7 @@ export function SnapShotSettings() {
           />
           <SettingsRow
             {...searchableSetting("snap-shot-enabled")}
+            onResetSetting={save}
             description={snapShotDescription(state)}
             status={
               bridge
@@ -462,6 +464,7 @@ export function SnapShotSettings() {
             <>
               <SettingsRow
                 {...searchableSetting("snap-shot-accessibility")}
+                onResetSetting={() => saveIncludeAccessibility(true)}
                 description="Include text and controls when the app makes them available."
                 status={snapShotAccessibilityUnavailableMessage(state)}
                 control={
@@ -480,6 +483,7 @@ export function SnapShotSettings() {
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-shortcut")}
+                onResetSetting={save}
                 description={
                   state?.linuxBackend === "picker"
                     ? "Choose a window to capture from any app."
@@ -541,6 +545,7 @@ export function SnapShotSettings() {
               {typeof navigator !== "undefined" && isWindowsPlatform(navigator.platform) ? (
                 <SettingsRow
                   {...searchableSetting("snap-shot-shortcut-action")}
+                  onResetSetting={save}
                   control={
                     <Menu>
                       <MenuTrigger
@@ -572,6 +577,7 @@ export function SnapShotSettings() {
               ) : null}
               <SettingsRow
                 {...searchableSetting("snap-shot-sound")}
+                onResetSetting={save}
                 control={
                   <Menu>
                     <MenuTrigger
@@ -631,6 +637,7 @@ export function SnapShotSettings() {
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-flash")}
+                onResetSetting={save}
                 description="Flash the captured window and animate it into your draft."
                 status={feedbackUnavailable}
                 control={

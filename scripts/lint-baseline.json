@@ -356,7 +356,6 @@
   "apps/web/src/components/settings/ProviderSettingsPanel.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/settings/ProviderSettingsPanel.tsx\tt3code(no-manual-memo)": 5,
   "apps/web/src/components/settings/ScheduledTasksSettings.tsx\tt3code(no-manual-memo)": 4,
-  "apps/web/src/components/settings/SettingsPanels.tsx\treact(memo-dependencies)": 2,
   "apps/web/src/components/settings/SettingsPanels.tsx\treact(refs)": 4,
   "apps/web/src/components/settings/SettingsPanels.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/settings/settingsRoutes.test.tsx\tt3code(no-dom-test-environment)": 1,

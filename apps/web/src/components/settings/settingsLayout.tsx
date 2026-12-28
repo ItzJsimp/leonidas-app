@@ -4,7 +4,11 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { InfoIcon, Undo2Icon } from "lucide-react";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts";
+import {
+  type ClientSettingsPatch,
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings,
+} from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -20,6 +24,8 @@ import {
 import {
   PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
   usePrimarySettingsAvailable,
+  updateClientSettings,
+  useClientSettings,
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
@@ -35,6 +41,7 @@ import {
   scopedSettingsAreMixed,
   scopedSettingsSource,
 } from "./scopedSettings";
+import { deviceRowDefaults, isDeviceRowChanged } from "./settingDefinitions";
 import { useClearProjectOverrides, useClearScopedSettings } from "./useScopedSettings";
 import {
   SettingInheritance,
@@ -323,6 +330,7 @@ export function SettingsRow({
   description,
   status,
   resetAction,
+  onResetSetting = updateClientSettings,
   onResetOverride,
   control,
   serverScoped = false,
@@ -335,7 +343,10 @@ export function SettingsRow({
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
+  /** Left out, a row that shows a device setting gets its own reset. `null` turns that off. */
   resetAction?: ReactNode;
+  /** Saves that reset, for a row that must do more than write the settings. */
+  onResetSetting?: (defaults: ClientSettingsPatch) => unknown;
   onResetOverride?: () => void;
   control?: ReactNode;
   serverScoped?: boolean;
@@ -345,6 +356,9 @@ export function SettingsRow({
 }) {
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
   const titleId = useId();
+  const canResetDeviceSetting = useClientSettings(
+    (settings) => resetAction === undefined && isDeviceRowChanged(rowProps.id, settings),
+  );
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -392,6 +406,11 @@ export function SettingsRow({
         onClick={() => (onResetOverride ? onResetOverride() : clearOverrides(scopedKeys))}
       />
     ) : null
+  ) : canResetDeviceSetting ? (
+    <SettingResetButton
+      label={typeof title === "string" ? title.charAt(0).toLowerCase() + title.slice(1) : "setting"}
+      onClick={() => void onResetSetting(deviceRowDefaults(rowProps.id))}
+    />
   ) : (
     resetAction
   );
