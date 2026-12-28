@@ -1,5 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - Pre-commit check with Node built-ins only.
 // Q3 term lint: fails when an added UI string holds an _Avoid_ term from CONTEXT.md "Agents & board".
+// Also blocks curly quotes, arrow menu paths and en dash connectors in added UI text.
+// guard-staged-policy.mjs blocks the em dash character.
 // Common English words (active, step, lead...) are skipped: they would flag every screen.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -55,8 +57,8 @@ export interface TermHit {
   readonly term: string;
 }
 
-export function findTermHits(diff: string, terms: ReadonlyArray<string>): TermHit[] {
-  const hits: TermHit[] = [];
+/** The added lines of a staged diff, with their file and line number. */
+function* addedLines(diff: string): Generator<{ file: string; line: number; text: string }> {
   let file = "";
   let line = 0;
   for (const text of diff.split("\n")) {
@@ -72,13 +74,42 @@ export function findTermHits(diff: string, terms: ReadonlyArray<string>): TermHi
     }
     if (!text.startsWith("+") || text.startsWith("+++")) continue;
     line += 1;
-    if (!UI_FILE.test(file) || TEST_FILE.test(file)) continue;
-    for (const ui of uiText(text.slice(1))) {
+    if (!TEST_FILE.test(file)) yield { file, line, text: text.slice(1) };
+  }
+}
+
+export function findTermHits(diff: string, terms: ReadonlyArray<string>): TermHit[] {
+  const hits: TermHit[] = [];
+  for (const { file, line, text } of addedLines(diff)) {
+    if (!UI_FILE.test(file)) continue;
+    for (const ui of uiText(text)) {
       for (const term of terms) {
         if (new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(ui)) {
           hits.push({ file, line, term });
         }
       }
+    }
+  }
+  return hits;
+}
+
+const TEXT_FILE = /^apps\/web\/(?:index\.html|src\/.+\.tsx?)$/;
+const COMMENT_LINE = /^\s*(?:\/\/|\/?\*|\{\/\*|<!--)/;
+const TEXT_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/&mdash;|\s–\s|&ndash;/, "a dash as a connector: use a period or a comma"],
+  [/[“”‘’]|&[lr][sd]quo;/, "a curly quote: use a straight quote"],
+  [/\bSettings (?:→|->|&rarr;)/, "an arrow menu path: write Settings > Code"],
+];
+
+/** Writing patterns in added UI text. `allow-text-pattern: <why>` on the line keeps one, for a parser. */
+export function findPatternHits(diff: string): TermHit[] {
+  const hits: TermHit[] = [];
+  for (const { file, line, text } of addedLines(diff)) {
+    if (!TEXT_FILE.test(file) || COMMENT_LINE.test(text)) continue;
+    if (text.includes("allow-text-pattern:")) continue;
+    const code = text.replace(/\s\/\/\s.*$/, "");
+    for (const [pattern, term] of TEXT_PATTERNS) {
+      if (pattern.test(code)) hits.push({ file, line, term });
     }
   }
   return hits;
@@ -92,11 +123,21 @@ function main() {
       maxBuffer: 64 * 1024 * 1024,
     });
     const hits = findTermHits(diff, terms);
-    if (hits.length === 0) return;
-    console.error("Commit blocked: UI text uses a term CONTEXT.md says to avoid");
-    for (const hit of hits) console.error(`- ${hit.file}:${hit.line} "${hit.term}"`);
-    console.error("Fix: use the glossary term (see CONTEXT.md, Agents & board).");
-    process.exitCode = 1;
+    if (hits.length > 0) {
+      console.error("Commit blocked: UI text uses a term CONTEXT.md says to avoid");
+      for (const hit of hits) console.error(`- ${hit.file}:${hit.line} "${hit.term}"`);
+      console.error("Fix: use the glossary term (see CONTEXT.md, Agents & board).");
+      process.exitCode = 1;
+    }
+    const patterns = findPatternHits(diff);
+    if (patterns.length > 0) {
+      console.error("Commit blocked: UI text uses a writing pattern we removed");
+      for (const hit of patterns) console.error(`- ${hit.file}:${hit.line} ${hit.term}`);
+      console.error(
+        "Fix: rewrite the text. For a parser, add `allow-text-pattern: <why>` to the line.",
+      );
+      process.exitCode = 1;
+    }
   } catch {
     // Fails open, like the other guards.
   }
