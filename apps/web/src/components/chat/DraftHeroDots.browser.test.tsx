@@ -14,11 +14,13 @@ import { DraftHeroDots } from "./DraftHeroDots";
 import { HERO_DOT_COUNT } from "./heroDots";
 import { SNOWFLAKE_COUNT } from "./snowField";
 
-// Fixes the pointer type so a touch test machine does not hide the drift. Disposing
+// Fixes the pointer type and the focus so the test machine does not hide the drift. Disposing
 // restores the browser functions and the Calm motion value.
 function setup(calmMotion: boolean) {
   settings.calmMotion = calmMotion;
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+  // The test page is a frame without the focus.
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   return {
     raf: vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1),
     caf: vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {}),
@@ -102,6 +104,24 @@ describe("DraftHeroDots and the Calm motion setting", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     expect(frames.caf).toHaveBeenCalled();
     expect(frames.raf).not.toHaveBeenCalled();
+  });
+
+  it("stops while another program has the focus", async () => {
+    using frames = setup(false);
+    const focus = vi.mocked(document.hasFocus);
+    await using _screen = await render(<DraftHeroDots />, { router: false });
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
+
+    frames.caf.mockClear();
+    frames.raf.mockClear();
+    focus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect(frames.caf).toHaveBeenCalled();
+    expect(frames.raf).not.toHaveBeenCalled();
+
+    focus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(frames.raf).toHaveBeenCalled();
   });
 
   it("draws snow only while the Snowfall theme is painted", async () => {

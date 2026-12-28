@@ -1223,6 +1223,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   animation-duration: 0s !important;
 }
 
+/* Another program has the focus (lib/windowFocus.ts): endless animations keep a slow sign of life.
+   A smooth spin repaints the window at the full screen rate and takes frames from a game. */
+html[data-window-unfocused] {
+  --animate-spin: spin 2s steps(8) infinite;
+  --animate-pulse: pulse 2s steps(4) infinite;
+}
+html[data-window-unfocused]
+  :is(.live-tool-shine, .live-activity-focus, .live-activity-focus-counter) {
+  animation-timing-function: steps(6);
+}
+
 /* Calm switch: no motion at all. Mirrors .no-transitions, driven by the calmMotion setting. */
 html[data-calm="true"],
 html[data-calm="true"] *,

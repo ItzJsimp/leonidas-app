@@ -111,7 +111,15 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
     // A maximized side panel squeezes the chat to zero width, which the screen
     // observer still counts as on screen, so the size is checked too.
     const sync = () =>
-      !still && onScreen && width > 0 && height > 0 && !document.hidden ? start() : stop();
+      !still &&
+      onScreen &&
+      width > 0 &&
+      height > 0 &&
+      !document.hidden &&
+      // Another program has the focus: this canvas took frames from a game on the next screen.
+      document.hasFocus()
+        ? start()
+        : stop();
     const resize = () => {
       // shortcut: 1x pixel ratio, soft dots do not need more, upgrade if they look blocky.
       // Snow at 2x more than doubled the idle main thread time without a GPU.
@@ -135,12 +143,16 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
     if (!still) {
       screenObserver.observe(canvas);
       document.addEventListener("visibilitychange", sync);
+      window.addEventListener("focus", sync);
+      window.addEventListener("blur", sync);
     }
     return () => {
       stop();
       unobserve();
       screenObserver.disconnect();
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
     };
   }, [calmMotion, snow]);
 

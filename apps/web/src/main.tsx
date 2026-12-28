@@ -20,6 +20,7 @@ import { installUnhandledRejectionToasts, registerUserErrorNavigator } from "./l
 import { registerServiceWorker } from "./lib/serviceWorker";
 import { installDynamicType } from "./lib/dynamicType";
 import { installViewportHeight } from "./lib/viewportHeight";
+import { installWindowFocusMark } from "./lib/windowFocus";
 
 // Read ?sim= before the router redirects and drops the query.
 captureOnboardingSimRequest();
@@ -46,6 +47,7 @@ if (isElectron) {
 
 installDynamicType();
 installViewportHeight();
+installWindowFocusMark();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
