@@ -48,6 +48,47 @@ export function cacheStatus(observation: CacheObservation | null, now: number) {
   return { state, remainingMs, readRate } as const;
 }
 
+// Which models keep their prompt cache through an effort change. Update this list when one ships.
+// Claude: code.claude.com/docs/en/prompt-caching#changing-effort-level
+// Codex: `supports_reasoning_effort_updates` in openai/codex `models-manager/models.json`
+// shortcut: assumes each provider's own endpoint and a current CLI. A gateway, a custom base URL or
+// CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS can still lose the cache; read the instance setup if needed.
+const CLAUDE_FIRST_KEEPING_VERSION: Record<string, number> = {
+  fable: 5.1,
+  mythos: 5.1,
+  opus: 5.5,
+  sonnet: 5.5,
+  haiku: 5.5,
+};
+const CODEX_KEEPING_MODELS = new Set([
+  "gpt-6-astra",
+  "gpt-6.1-sol",
+  "gpt-6.1-terra",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol",
+  "gpt-6.3-astra",
+]);
+
+/** "keeps" or "loses" only where a provider says so. */
+function effortChangeCache(driver: string | undefined, model: string) {
+  if (driver === "codex") return CODEX_KEEPING_MODELS.has(model) ? "keeps" : "unknown";
+  if (driver !== "claudeAgent") return "unknown";
+  const [, family, major, minor = "0"] =
+    /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(model) ?? [];
+  const first = CLAUDE_FIRST_KEEPING_VERSION[family ?? ""];
+  if (first === undefined) return "unknown";
+  return Number(`${major}.${minor}`) >= first ? "keeps" : "loses";
+}
+
+const optionValues = (options: unknown): Record<string, unknown> =>
+  Array.isArray(options)
+    ? Object.fromEntries(options.map((option) => [option.id, option.value]))
+    : { ...(options as Record<string, unknown> | undefined) };
+
+const EFFORT_OPTION_IDS = new Set(["effort", "reasoningEffort"]);
+// These also change the Claude Code setup around the request, so nothing is documented for them.
+const SPECIAL_EFFORTS = new Set<unknown>(["ultracode", "ultrathink"]);
+
 export function cacheActionImpact(
   from:
     | { readonly instanceId: string; readonly model: string; readonly options?: unknown }
@@ -55,6 +96,8 @@ export function cacheActionImpact(
     | undefined,
   to: { readonly instanceId: string; readonly model: string; readonly options?: unknown },
   hasReusableContext: boolean,
+  /** Provider driver of `to`. Without it an effort change counts as unknown. */
+  driver?: string,
 ): CacheImpact | null {
   if (!from || !hasReusableContext) return null;
   if (from.instanceId !== to.instanceId)
@@ -69,13 +112,29 @@ export function cacheActionImpact(
       confirmed: true,
       message: "A new model cannot use this cache. The next message may cost more.",
     };
-  if (JSON.stringify(from.options ?? {}) !== JSON.stringify(to.options ?? {}))
-    return {
-      category: "configuration",
-      confirmed: false,
-      message: "Changed options can reduce cache reuse. The next message may cost more.",
-    };
-  return null;
+  const before = optionValues(from.options);
+  const after = optionValues(to.options);
+  const changed = Object.keys({ ...before, ...after }).filter((id) => before[id] !== after[id]);
+  if (changed.length === 0) return null;
+  const configuration = (message: string): CacheImpact => ({
+    category: "configuration",
+    confirmed: false,
+    message,
+  });
+  if (!changed.every((id) => EFFORT_OPTION_IDS.has(id)))
+    return configuration("Changed options can reduce cache reuse. The next message may cost more.");
+  const special = changed.some(
+    (id) => SPECIAL_EFFORTS.has(before[id]) || SPECIAL_EFFORTS.has(after[id]),
+  );
+  // Claude cannot change effort inside a chat's cache while thinking is off.
+  const effect =
+    special || after.thinking === false ? "unknown" : effortChangeCache(driver, to.model);
+  if (effect === "keeps") return null;
+  return configuration(
+    effect === "loses"
+      ? "A new effort level starts a new cache on this model. The next message may cost more."
+      : "A new effort level may start a new cache. The next message may cost more.",
+  );
 }
 
 export interface CacheNoticeRecord {
