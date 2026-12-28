@@ -153,13 +153,13 @@ describe("no agent can reach send", () => {
     }
   });
 
-  it("calls Mail.send from the web socket handler alone", () => {
+  it("calls Mail.send from the web socket handlers alone", () => {
     const callers = sources(root).filter((f) =>
       /\bmail\.send\(/.test(NodeFS.readFileSync(f, "utf8")),
     );
     assert.deepEqual(
       callers.map((f) => NodePath.relative(root, f).replaceAll("\\", "/")),
-      ["ws.ts"],
+      ["mail/mailRpcHandlers.ts"],
     );
   });
 });

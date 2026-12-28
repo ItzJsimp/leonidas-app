@@ -1,8 +1,7 @@
 # Effect services
 
-Server features are Effect services. Transports call them: WebSocket RPC handlers in
-[`ws.ts`](../../apps/server/src/ws.ts), HTTP routes, MCP tools, scheduled tasks, and the CLI. This
-page holds the rules for writing them. The
+Server features are Effect services. Transports call them: WebSocket RPC handlers, HTTP routes, MCP
+tools, scheduled tasks, and the CLI. This page holds the rules for writing them. The
 [Effect Service Conventions](../../.macroscope/check-run-agents/effect-service-conventions.md)
 review check enforces the same rules; keep the two in step.
 
@@ -21,8 +20,15 @@ tools, and scheduled tasks and the CLI run it too. Logic written into one handle
 the others, and testing it needs a socket. Plain functions for pure work (a slug, an SVG, a
 message) are fine next to the service; the capability itself is the method.
 
+WebSocket handlers live in the feature's folder, in a `*RpcHandlers.ts` such as
+[`mailRpcHandlers.ts`](../../apps/server/src/mail/mailRpcHandlers.ts).
+[`ws.ts`](../../apps/server/src/ws.ts) joins these sets. It still holds handlers of features that did
+not move yet, and [a test](../../apps/server/src/wsRpcHandlers.test.ts) stops that number from
+growing. `FeatureRpcHandlers` names a set by the prefix of its calls, so a call without a handler does
+not compile.
+
 ```ts
-// ws.ts: a thin handler
+// projectRpcHandlers.ts: a thin handler
 [WS_METHODS.projectsCreateNew]: (input) =>
   projectFolders
     .createNamedProject(input)

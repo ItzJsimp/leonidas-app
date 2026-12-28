@@ -232,6 +232,15 @@ const normalizeCwd = (cwd: string) =>
     Effect.orElseSucceed(() => cwd),
   );
 
+/** Refreshes one repository without holding the caller. A failure is logged. */
+export const refreshStatusInBackground = (
+  broadcaster: VcsStatusBroadcaster["Service"],
+  cwd: string,
+) =>
+  broadcaster
+    .refreshStatus(cwd)
+    .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
+
 /** @public Service construction is part of the canonical Effect module API. */
 export const make = Effect.gen(function* () {
   const automaticFetchInterval = yield* VcsAutomaticFetchInterval;
