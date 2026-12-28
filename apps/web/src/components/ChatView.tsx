@@ -107,6 +107,7 @@ import {
   RuntimeMode,
   TerminalOpenInput,
   type WorktreeSetupSnapshot,
+  isRunOpen,
 } from "@t3tools/contracts";
 import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 
@@ -1615,13 +1616,7 @@ export default function ChatView(props: ChatViewProps) {
       (run) => run.userMessageId === timelineAnchorMessageId,
     );
     if (anchorRun === undefined) return false;
-    return (
-      anchorRun.status !== "preparing" &&
-      anchorRun.status !== "queued" &&
-      anchorRun.status !== "starting" &&
-      anchorRun.status !== "running" &&
-      anchorRun.status !== "waiting"
-    );
+    return !isRunOpen(anchorRun.status);
   }, [serverProjection, timelineAnchorMessageId]);
   useEffect(() => {
     if (!anchorRunSettled) return;

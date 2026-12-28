@@ -23,6 +23,7 @@ import {
   ThreadId,
   WsRpcGroup,
   type OrchestrationV2ThreadProjection,
+  isRunEnded,
 } from "@t3tools/contracts";
 
 const { values } = NodeUtil.parseArgs({
@@ -360,12 +361,7 @@ try {
       const acknowledged = projection.messages.some(
         (message) => message.role === "assistant" && message.text.includes(secret),
       );
-      return (
-        acknowledged &&
-        projection.runs.every((run) =>
-          ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(run.status),
-        )
-      );
+      return acknowledged && projection.runs.every((run) => isRunEnded(run.status));
     };
     const result = yield* client["orchestration.subscribeThread"]({ threadId }).pipe(
       Stream.mapEffect(

@@ -5,6 +5,7 @@ import {
   type RunId,
   type ServerRestartPauseStatus,
   type ThreadId,
+  isRunReplying,
 } from "@t3tools/contracts";
 import { backgroundCommandText } from "@t3tools/shared/describeCommand";
 import { hasHoldingTaskCommand } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -152,10 +153,7 @@ const make = Effect.gen(function* () {
     }
     // A thread that only waits for background work has no turn to pause. Its agent gets the restart note.
     const running = shell.threads.flatMap((thread) =>
-      thread.activeRunId !== null &&
-      (thread.activityRunStatus === "running" ||
-        thread.activityRunStatus === "starting" ||
-        thread.activityRunStatus === "preparing")
+      thread.activeRunId !== null && isRunReplying(thread.activityRunStatus)
         ? [
             {
               threadId: thread.id,

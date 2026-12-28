@@ -6,6 +6,7 @@ import {
   type ThreadId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
+  isRunEnded,
 } from "@t3tools/contracts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
@@ -603,11 +604,7 @@ export const make = Effect.gen(function* () {
           ? worker.enqueue(event.threadId)
           : Effect.void;
       case "run.updated":
-        return ["completed", "interrupted", "failed", "cancelled", "rolled_back"].includes(
-          event.payload.status,
-        )
-          ? worker.enqueue(event.threadId)
-          : Effect.void;
+        return isRunEnded(event.payload.status) ? worker.enqueue(event.threadId) : Effect.void;
       default:
         return Effect.void;
     }

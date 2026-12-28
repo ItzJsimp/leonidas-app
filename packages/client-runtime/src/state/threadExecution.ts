@@ -17,6 +17,8 @@ import {
   type OrchestrationV2ThreadProjection,
   orchestrationV2RunWorkStartedAt,
   type ThreadId,
+  isRunReplying,
+  isRunStarted,
 } from "@t3tools/contracts";
 import {
   backgroundWorkHoldsCompletion,
@@ -33,9 +35,6 @@ import {
   type ThreadRuntimeSummary,
 } from "./models.ts";
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
-
-const ACTIVITY_RUN_STATUSES = new Set(["preparing", "starting", "running", "waiting"]);
-const INTERRUPTIBLE_RUN_STATUSES = new Set(["preparing", "starting", "running"]);
 
 function latestMatchingRun(
   projection: OrchestrationV2ThreadProjection,
@@ -54,7 +53,7 @@ function summarizeThreadRun(
   projection: OrchestrationV2ThreadProjection,
   run: OrchestrationV2ThreadProjection["runs"][number],
 ): ThreadRunSummary {
-  const turnStatus = ACTIVITY_RUN_STATUSES.has(run.status)
+  const turnStatus = isRunStarted(run.status)
     ? latestProviderTurnForAttempt(projection.providerTurns, run.activeAttemptId)?.status
     : undefined;
   return {
@@ -104,7 +103,7 @@ export function deriveThreadActivityRun(
   projection: OrchestrationV2ThreadProjection,
 ): ThreadRunSummary | null {
   const run =
-    latestMatchingRun(projection, (candidate) => ACTIVITY_RUN_STATUSES.has(candidate.status)) ??
+    latestMatchingRun(projection, (candidate) => isRunStarted(candidate.status)) ??
     presentedLatestRun(projection);
   return run === null ? null : summarizeThreadRun(projection, run);
 }
@@ -232,9 +231,7 @@ export function deriveThreadRuntime(
   const usageLimitedRun = presentedUsageLimitRun(projection);
   const latestRunProjection = presentedLatestRun(projection);
   const activityRun = deriveThreadActivityRun(projection);
-  const liveActivityRun = latestMatchingRun(projection, (run) =>
-    ACTIVITY_RUN_STATUSES.has(run.status),
-  );
+  const liveActivityRun = latestMatchingRun(projection, (run) => isRunStarted(run.status));
   const backgroundWorkHoldsRun = backgroundWorkHoldsCompletion(
     derivePendingBackgroundWork({
       latestRun: latestRunProjection,
@@ -253,8 +250,7 @@ export function deriveThreadRuntime(
   ) {
     return null;
   }
-  const activeRunId =
-    latestMatchingRun(projection, (run) => INTERRUPTIBLE_RUN_STATUSES.has(run.status))?.id ?? null;
+  const activeRunId = latestMatchingRun(projection, (run) => isRunReplying(run.status))?.id ?? null;
   return {
     status: usageLimitedRun
       ? "failed"

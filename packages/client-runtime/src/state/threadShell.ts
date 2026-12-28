@@ -6,7 +6,11 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
-import { isProviderNativeSubagentThread, OrchestrationV2ThreadShell } from "@t3tools/contracts";
+import {
+  isProviderNativeSubagentThread,
+  OrchestrationV2ThreadShell,
+  isRunStarted,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
@@ -40,10 +44,7 @@ const isChildRunLive = (
 ) =>
   thread.activityRunStatus !== undefined
     ? thread.activityRunStatus !== null
-    : thread.status === "preparing" ||
-      thread.status === "starting" ||
-      thread.status === "running" ||
-      thread.status === "waiting";
+    : isRunStarted(thread.status);
 
 /** Provider-native
     subagents ask on their parent, so they are skipped. */

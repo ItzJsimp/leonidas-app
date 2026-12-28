@@ -1,4 +1,4 @@
-import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId, isRunEnded } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -9,7 +9,6 @@ import { archiveRetroDue, RETRO_COMMAND } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 const RETRO_MESSAGE_PREFIX = "archive-retro:";
-const RETRO_ENDED = new Set(["completed", "interrupted", "failed", "cancelled", "rolled_back"]);
 
 type RetroThen = "thread.archive" | "thread.settle";
 export type RetroOutcome = {
@@ -47,7 +46,7 @@ export const make = Effect.gen(function* () {
       // Skip: stop the retro. The waiting fiber applies the command when its run ends.
       const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
       const retroRun = runs.find((run) => run.userMessageId.startsWith(RETRO_MESSAGE_PREFIX));
-      if (retroRun !== undefined && !RETRO_ENDED.has(retroRun.status))
+      if (retroRun !== undefined && !isRunEnded(retroRun.status))
         return yield* orchestrator
           .dispatch({
             type: "run.interrupt",
@@ -90,7 +89,7 @@ export const make = Effect.gen(function* () {
           event.type === "run.updated" &&
           event.threadId === threadId &&
           event.payload.userMessageId === messageId &&
-          RETRO_ENDED.has(event.payload.status),
+          isRunEnded(event.payload.status),
       ),
       Stream.take(1),
       Stream.runDrain,

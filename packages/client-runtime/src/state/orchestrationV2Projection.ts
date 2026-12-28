@@ -1,3 +1,4 @@
+import { isRunOpen } from "@t3tools/contracts";
 import { applyThreadPullRequestLinkUpdate } from "@t3tools/shared/threadPullRequests";
 import type {
   OrchestrationV2DomainEvent,
@@ -114,14 +115,6 @@ function oldestLocalTurnOrdinal(
   return oldest;
 }
 
-const UNFINISHED_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-]);
-
 function shouldDropMissingPartialTurnItem(
   projection: OrchestrationV2ThreadProjection,
   item: OrchestrationV2TurnItem,
@@ -137,9 +130,7 @@ function shouldDropMissingPartialTurnItem(
   // can raise the watermark past it. Items of a run that has not finished are
   // new, not unloaded history: the first lands while the run is still queued,
   // and a bounded window can start after the ones before it.
-  if (
-    projection.runs.some((run) => run.id === item.runId && UNFINISHED_RUN_STATUSES.has(run.status))
-  ) {
+  if (projection.runs.some((run) => run.id === item.runId && isRunOpen(run.status))) {
     return false;
   }
   if (

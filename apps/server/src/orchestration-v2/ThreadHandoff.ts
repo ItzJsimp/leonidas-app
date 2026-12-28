@@ -4,6 +4,7 @@
  * thread, and seed it with a short brief instead of the full history (ADR-0004).
  */
 
+import { isRunOpen } from "@t3tools/contracts";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
@@ -66,16 +67,8 @@ export const HANDOFF_BRIEF_TIMEOUT_MS = 5 * 60_000;
  */
 export const HANDOFF_BRIEF_DRAIN_MS = 10_000;
 
-const ACTIVE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-]);
-
 export const hasActiveRun = (projection: Pick<OrchestrationV2ThreadProjection, "runs">): boolean =>
-  projection.runs.some((run) => ACTIVE_RUN_STATUSES.has(run.status));
+  projection.runs.some((run) => isRunOpen(run.status));
 
 export const isHandoffBriefMessageId = (messageId: string): boolean =>
   messageId.startsWith(HANDOFF_BRIEF_MESSAGE_PREFIX);

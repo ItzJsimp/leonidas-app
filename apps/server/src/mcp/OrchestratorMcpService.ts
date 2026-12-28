@@ -86,6 +86,8 @@ import {
   type TaskBoardTaskStatus,
   type TaskBoardWorkspaceSnapshot,
   ThreadId,
+  isRunEnded,
+  isRunStarted,
 } from "@t3tools/contracts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import {
@@ -657,7 +659,7 @@ export function hasPendingChildRuns(
   // Held queued runs wait for the user to resume the child; task_cancel holds them.
   return childProjection.runs.some(
     (run) =>
-      !ThreadManagementService.isTerminalRunStatus(run.status) &&
+      !isRunEnded(run.status) &&
       !(run.status === "queued" && run.queueHeld === true) &&
       (delegatedRun === undefined || run.ordinal > delegatedRun.ordinal),
   );
@@ -693,7 +695,7 @@ function pendingTaskApproval(
     child.runs
       .filter(
         (run) =>
-          !ThreadManagementService.isTerminalRunStatus(run.status) &&
+          !isRunEnded(run.status) &&
           (run.delegatedTaskId === taskId ||
             // Legacy tasks own only their original run, not later turns in the child thread.
             (run.delegatedTaskId === undefined && run.id === originalRun?.id)),
@@ -826,7 +828,7 @@ function latestTerminalResultRun(
   return projection.runs
     .filter(
       (run) =>
-        ThreadManagementService.isTerminalRunStatus(run.status) &&
+        isRunEnded(run.status) &&
         !monitorRunIds.has(run.id) &&
         run.status !== "rolled_back" &&
         (run.id === delegatedRun?.id || run.startedAt !== null),
@@ -2646,10 +2648,7 @@ const make = Effect.gen(function* () {
               return item.secretStatus;
             }
             const current = projection.runs.find((candidate) => candidate.id === runId);
-            if (
-              current === undefined ||
-              ThreadManagementService.isTerminalRunStatus(current.status)
-            ) {
+            if (current === undefined || isRunEnded(current.status)) {
               yield* record("cancelled");
               return "cancelled" as const;
             }
@@ -2874,10 +2873,7 @@ const make = Effect.gen(function* () {
           const done = resolvedResult(request);
           if (done !== undefined) return done;
           const current = projection.runs.find((candidate) => candidate.id === runId);
-          if (
-            current === undefined ||
-            ThreadManagementService.isTerminalRunStatus(current.status)
-          ) {
+          if (current === undefined || isRunEnded(current.status)) {
             yield* record("cancelled");
             return { status: "cancelled" as const, requestId };
           }
@@ -3082,7 +3078,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const { scope, parent } = yield* loadThreadCaller(callerScope, "leo_delegate_task");
         const parentRun = parent.runs
-          .filter(ThreadManagementService.isActiveRun)
+          .filter((run) => isRunStarted(run.status))
           .toSorted((left, right) => right.ordinal - left.ordinal)[0];
         if (
           parentRun === undefined ||

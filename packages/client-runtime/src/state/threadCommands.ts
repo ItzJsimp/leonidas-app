@@ -7,6 +7,7 @@ import {
   WS_METHODS,
   type EnvironmentId,
   type OrchestrationV2ShellSnapshot,
+  isRunOpen,
 } from "@t3tools/contracts";
 
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
@@ -435,9 +436,7 @@ export function createThreadEnvironmentAtoms<R, E>(
       // "ask" may only offer a retro and "run" settles after it, so the server settles the chat.
       input.retro === "ask" ||
       input.retro === "run" ||
-      (!accepted &&
-        (thread.pendingRuntimeRequest !== null ||
-          ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status)))
+      (!accepted && (thread.pendingRuntimeRequest !== null || isRunOpen(thread.status)))
         ? thread
         : {
             ...thread,

@@ -9,6 +9,7 @@ import {
   type OrchestrationV2ThreadProjection,
   isOrchestrationV2WorkActive,
   ThreadId,
+  isRunStarted,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -77,15 +78,7 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
 >()("t3/orchestration-v2/ProviderRuntimeRecoveryService") {}
 
 function nonterminalRuns(projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
-  return projection.runs.filter((run) => {
-    const status: string = run.status;
-    return (
-      status === "preparing" ||
-      run.status === "starting" ||
-      run.status === "running" ||
-      run.status === "waiting"
-    );
-  });
+  return projection.runs.filter((run) => isRunStarted(run.status));
 }
 
 function isBackgroundCapableTurnItemType(type: string): boolean {

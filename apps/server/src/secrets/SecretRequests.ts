@@ -11,6 +11,7 @@ import {
   type ProjectId,
   type SecretRequestAnswerInput,
   type ThreadId,
+  isRunEnded,
 } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no createHmac.
 import * as NodeCrypto from "node:crypto";
@@ -93,7 +94,7 @@ const make = Effect.gen(function* () {
         return yield* new SecretRequestError({ reason: "already_answered" });
       }
       const run = records.runs.find((candidate) => candidate.id === item.runId);
-      if (run === undefined || ThreadManagementService.isTerminalRunStatus(run.status)) {
+      if (run === undefined || isRunEnded(run.status)) {
         return yield* new SecretRequestError({ reason: "agent_stopped" });
       }
       // Store first: the card only says saved once the value is kept. Create,
