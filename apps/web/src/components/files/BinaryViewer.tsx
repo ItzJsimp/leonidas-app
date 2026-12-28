@@ -247,7 +247,7 @@ export default function BinaryViewer(props: {
             <span className="shrink-0 tabular-nums" aria-live="polite">
               {table.count === 0
                 ? "0 rows"
-                : `${page * SQLITE_PAGE_SIZE + 1}–${Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE)} of ${table.count.toLocaleString()}`}
+                : `${page * SQLITE_PAGE_SIZE + 1} to ${Math.min(table.count, (page + 1) * SQLITE_PAGE_SIZE)} of ${table.count.toLocaleString()}`}
             </span>
             <FileSurfaceAction
               label="Next rows"

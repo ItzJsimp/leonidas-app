@@ -19,7 +19,7 @@ A thread does not need a project. To start one without a project, click **or
 start without a project** under a new thread's heading, pick **No project** from
 the project menu in that heading or from **New thread in...** in the command
 palette, or press `mod+alt+n`. On mobile, pick **No project** from the project
-list. It starts on your current machine; before sending, pick another machine
+list. It starts on your current machine. Before sending, pick another machine
 from the machine menu to move it there. To move a draft into a project, pick the
 project in the heading.
 
@@ -49,25 +49,25 @@ On web and desktop, open **Command Center** from the sidebar footer or search fo
 **Open Command Center** in the command palette. It shows approvals and questions
 under **Needs attention**, subscription-limited threads under **Limited**, and
 active turns and background work under **Running**. The view updates with the
-existing live thread connection; click a row to open its chat.
+existing live thread connection. Click a row to open its chat.
 
 Command Center is read-only. Review approvals or continue work inside the chat.
 Archived and deleted threads are excluded. Disconnected environments show a warning
-and label their saved statuses; reconnect in **Settings > Computers** to restore
+and label their saved statuses. Reconnect in **Settings > Computers** to restore
 live updates. Use the sidebar's **Back** button to return to the previous chat.
 
 Command Center also shows **Scribe** status for each environment on web and desktop:
 Checking, Ready, Listening, Processing, Microphone error, Offline, or Disconnected.
 Status checks run every five seconds while the page is visible and pause when you leave
 or hide it. Scribe must run with status support on the environment's server machine,
-including for remote connections. An unavailable or stale response shows Offline;
-an environment connection failure shows Disconnected. This card provides status only.
+including for remote connections. An unavailable or stale response shows Offline.
+An environment connection failure shows Disconnected. This card provides status only.
 Recording controls and transcripts remain in Scribe. Mobile has no Command Center card.
 
 ## Where a chat opens
 
 A chat opens with your last message at the top, so you read the reply from its start. A short reply
-stays at the end and follows new text. To open each chat at its end, turn off **Settings → Chats →
+stays at the end and follows new text. To open each chat at its end, turn off **Settings > Chats >
 Open chats at my last message**.
 
 ## Open a chat in its own window
@@ -89,13 +89,13 @@ On web and desktop, unpinning, settling, snoozing, and archiving a thread each s
 a notification with **Undo** for five seconds. Undo restores the thread's previous
 state, including its pinned position, and reopens an archived thread you were
 viewing. Discarding an unsent draft from the sidebar works the same way: Undo brings
-back its text and attachments. `mod+z` triggers the most recent Undo when no text field is focused; see
+back its text and attachments. `mod+z` triggers the most recent Undo when no text field is focused. See
 [Keybindings](./keybindings.md#commands-with-special-behavior).
 
 On web and desktop, you can also drag files from your computer onto any thread row:
 the thread opens and the files are attached in its composer, ready for
 your next message. The same per-message file limits apply as when attaching
-files directly; see [Attach files](./composer.md#attach-files).
+files directly. See [Attach files](./composer.md#attach-files).
 
 On web and desktop, pinning or unpinning a thread keeps the sidebar at your current
 scroll position instead of following the thread to its new place in the list.
@@ -103,7 +103,7 @@ scroll position instead of following the thread to its new place in the list.
 Pinning does not prevent automatic settlement. Settling a thread removes its pin.
 
 On web and desktop, drag a thread between sections to change its state. Drag a thread up into
-the pinned section to pin it at the spot you drop it; drag a pinned thread down into the active
+the pinned section to pin it at the spot you drop it. Drag a pinned thread down into the active
 list to unpin it. Dragging a thread onto the **Settled** header settles it, and dragging a settled
 thread into the active list un-settles it. A snoozed thread can be dragged out of the snoozed
 shelf, which wakes it, but threads cannot be dragged into the shelf because snoozing needs a wake
@@ -112,7 +112,7 @@ Pinned and active boundary labels appear only while dragging, without moving the
 other rows slide aside to show where the thread will land. When you cross into another section,
 the dragged thread shows the action the drop performs, with its icon: **Pin**, **Unpin**,
 **Settle**, **Un-settle**, or **Wake**. Its status and hover actions hide during the drag. A pinned
-thread keeps its pin only while it stays in the pinned section; once it leaves, the badge takes
+thread keeps its pin only while it stays in the pinned section. Once it leaves, the badge takes
 over. Reordering within the same section shows no badge. When there are no pins, drag to the top
 edge to pin a thread. Section labels stay readable for the whole drag, and the section the
 thread is over takes the accent color. Section labels also
@@ -123,7 +123,7 @@ spot where the thread will land. Drops into either section keep the position you
 mobile, open a thread's menu and choose **Arrange chats…**. Drag a handle within or between
 **Pinned** and **Active** to reorder, pin, or unpin. Drop onto the **Settled** divider to
 settle a thread. The dragged card shows the action before you release it. Expand **Snoozed**
-or **Settled** to drag a parked thread back into either live section. Each drop saves; close the sheet to return to the thread list.
+or **Settled** to drag a parked thread back into either live section. Each drop saves. Close the sheet to return to the thread list.
 **Move up** and **Move down** are also available in the thread menu. The server
 saves the order, so it survives a refresh and appears on your other connected devices.
 
@@ -142,21 +142,21 @@ environment. Pinned and active reordering require server support. Threads from o
 their default order until the server is updated.
 
 The title names the task and stays recognizable as work progresses. Topic emojis
-help distinguish chats; rename a chat with your own leading emoji to replace its
+help distinguish chats. Rename a chat with your own leading emoji to replace its
 automatic one. While a chat is active, a separate line shows its current plan step
 or running tool, with step progress when available. Approvals and questions take
 priority, and the live line clears when work finishes. Project logos and chosen
-icons are preserved; projects without either receive an automatic visual identity.
+icons are preserved. Projects without either receive an automatic visual identity.
 
 The branch label records the chat's branch. Local chats share their project's
-checkout; on web and desktop, an amber warning identifies a checkout now on another
+checkout. On web and desktop, an amber warning identifies a checkout now on another
 branch. Choose **New worktree** when a task needs its own checkout.
 
 To generate a fresh title from the conversation, open a thread's menu and choose
 **Regenerate title**. The action is unavailable while title generation is in progress
 or when the connected environment needs a server update.
 
-To change how titles are written, open **Settings → Chats → Chat behavior → Advanced settings** and add
+To change how titles are written, open **Settings > Chats > Chat behavior > Advanced settings** and add
 **Chat title instructions**, such as a length limit or an identifier to put first. They apply to new and
 regenerated titles. Select a project to give it its own instructions.
 
@@ -167,8 +167,8 @@ open.
 
 ### Fold working threads
 
-Turn on **Settings → Appearance → Working section** on web and desktop, or **Settings →
-Chat behavior → Working section** on iOS and Android, to move threads that are working or
+Turn on **Settings > Appearance > Working section** on web and desktop, or **Settings >
+Chat behavior > Working section** on iOS and Android, to move threads that are working or
 monitoring into a collapsed **Working** section below the active list. A thread returns to the top
 of the active list when it finishes, fails, or needs an approval or answer. The Working section
 lists the thread you last sent work to first. Pinned threads stay in the pinned section. Each
@@ -214,7 +214,7 @@ choose **Auto-settle behavior**, and pick **Disabled**. The current option is ch
 **Enabled** to return to the usual rules. Manual settle, snooze, and archive still work while it
 is disabled.
 
-Change these rules in **Settings → Chats** on web and desktop, or **Settings → Chat behavior** on mobile.
+Change these rules in **Settings > Chats** on web and desktop, or **Settings > Chat behavior** on mobile.
 They continue to run when your apps are closed. On web and desktop, choose an environment at the
 top to change only its rules, or **All environments** to update connected environments together.
 Mixed values show where the selected environments disagree. Mobile applies these
@@ -239,7 +239,7 @@ On web and desktop, open the command palette with `Cmd/Ctrl+K` to search threads
 across connected environments. Message search starts after two characters and
 includes your messages and final agent responses.
 
-Use **Settings → Shortcuts** to find or customize shortcuts for searching files
+Use **Settings > Shortcuts** to find or customize shortcuts for searching files
 and copying a thread reference. A copied reference uses the thread's pull request
 link when available, otherwise its thread ID. See [keybindings](./keybindings.md)
 for custom configuration.
@@ -261,7 +261,7 @@ account**. Nothing sends unless you choose it.
 A scheduled send goes 2 minutes after the reset time. If it reaches the limit again,
 it tries up to 2 more times, 5 minutes apart. Press **Cancel** or **Stop** to end it.
 Stopping the chat, sending a new message, archiving or settling it also prevents the
-send. The environment must be running at that time; it sends overdue continuations
+send. The environment must be running at that time. It sends overdue continuations
 after a restart. The card says how many tokens a late send reads again.
 
 By default, a chat that reaches a limit leaves the list and comes back at the reset.
@@ -270,8 +270,8 @@ usage limit**: **Wait for me**, **Continue automatically**, or **Pause until the
 On mobile, choose **Continue 2 minutes
 after reset** on the chat.
 
-To start new chats on another model while your usual one has no usage left, set **Settings → Chats →
-New chats → Fallback model**. A notice above the message box says so and lets you go back.
+To start new chats on another model while your usual one has no usage left, set **Settings > Chats >
+New chats > Fallback model**. A notice above the message box says so and lets you go back.
 
 Choose **Snooze this chat until the reset** to hide it until then. Snooze alone wakes
 the chat without a message. Providers without a reset time offer a manual retry.
@@ -279,13 +279,13 @@ the chat without a message. Providers without a reset time offer a manual retry.
 On web and desktop, use **Agents** to follow work delegated to subagents.
 Stop on a thread also stops the subagents it delegated to.
 
-Subagent threads started by the agent can't take messages; message the parent
+Subagent threads started by the agent can't take messages. Message the parent
 thread instead. When such a subagent needs an approval or an answer, the parent
 thread asks for it.
 
 Expand a tool call in the conversation to see its full command and output.
 Summaries shorten shell wrappers and can still describe the latest call after it
-finishes; the call's own result shows its status.
+finishes. The call's own result shows its status.
 
 On web and desktop, the thread details card lists the web servers that the
 thread's terminals or its Claude agent started, with their ports. A server the
@@ -296,15 +296,15 @@ access to the environment and is not available on Windows.
 
 ## Snooze until later
 
-To change the choices in the snooze menu, open **Settings → Chats → Chat behavior → Advanced settings → Snooze options**.
+To change the choices in the snooze menu, open **Settings > Chats > Chat behavior > Advanced settings > Snooze options**.
 Each option is a duration, such as 3 hours, or a time on a day, such as 9:00 PM
 tomorrow. A weekday means the next one after today. Menus list the options soonest
 first and hide a today option after its time passes. Saved with **All environments**
 selected, the options apply to every connected environment, and the mobile app uses them too.
 
-Choose **Snooze → Custom…** from a thread's menu to pick a date and time in your
+Choose **Snooze > Custom…** from a thread's menu to pick a date and time in your
 local time zone, or a duration in minutes, hours, or days. Durations start when
-you confirm; one day means 24 hours. On web and desktop, you can also snooze
+you confirm. One day means 24 hours. On web and desktop, you can also snooze
 several selected threads together. Choose **Wake thread** to bring a thread back early.
 A snoozed thread keeps working and stays hidden until its wake time, even while
 its agent wakes itself for background work. It comes back early only when it needs
@@ -320,6 +320,6 @@ Agents can add tasks with `gh issue create --repo ItzJsimp/leonidas-app`.
 The server needs GitHub CLI installed and authenticated with `gh auth login`,
 and a repository administrator must enable Issues. The board reads through your
 connected primary server, including remote connections. It refreshes about every
-10 seconds while you are active; hidden or idle windows pause polling and refresh
-when you return. Up to 200 open issues are shown; use GitHub for the full queue.
+10 seconds while you are active. Hidden or idle windows pause polling and refresh
+when you return. Up to 200 open issues are shown. Use GitHub for the full queue.
 If a refresh fails, the last successful list stays visible with an error.

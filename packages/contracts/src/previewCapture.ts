@@ -19,7 +19,7 @@ export class PreviewCaptureFailure extends Schema.TaggedError<PreviewCaptureFail
       case "renderer-unavailable":
         return "The preview renderer is unavailable. Reopen the preview tab before retrying.";
       case "capture-unavailable":
-        return "The preview capture surface is unavailable. Present the target tab and check that the preview host is unlocked, its display is on and its window is restored before retrying.";
+        return "Leonidas cannot capture the preview. Show the target tab, then check that the preview host is unlocked, its display is on and its window is restored before retrying.";
       case "capture-timeout":
         return `Preview capture timed out during ${this.stage}. Check the preview host's lock, display and window state before retrying.`;
       case "recording-conflict":

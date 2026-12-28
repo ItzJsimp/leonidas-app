@@ -221,7 +221,7 @@ export function AiosInterviewForm({
           {!canOperate || !canWriteFiles
             ? "This computer cannot save files here. Use the AI option below."
             : missing !== null
-              ? `Answer “${missing.label}” to continue.`
+              ? `Answer "${missing.label}" to continue.`
               : "Existing files are never replaced."}
         </p>
       </div>

@@ -581,7 +581,7 @@ function fetchFailureDetail(stderr: string): string | undefined {
     return "Git could not access the remote repository. Check the remote URL and repository permissions on the server.";
   }
   if (isRefLockFailure(stderr)) {
-    return "Git could not update a local reference. Another Git operation or a stale lock may be blocking the fetch; check the repository on the server, then retry.";
+    return "Git could not update a local reference. Another Git operation or a stale lock may be blocking the fetch. Check the repository on the server, then retry.";
   }
   return undefined;
 }
@@ -3707,7 +3707,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           operation: "GitVcsDriver.createWorktree",
           command: "git worktree add",
           cwd: input.cwd,
-          detail: `The worktree location "${options?.worktreesDirectory}" must be an absolute folder on this machine, not a drive root. Change it in Settings → Storage.`,
+          detail: `The worktree location "${options?.worktreesDirectory}" must be an absolute folder on this machine, not a drive root. Change it in Settings > Storage.`,
         });
       }
       worktreePath = path.join(parentDir, repoName, sanitizedBranch);

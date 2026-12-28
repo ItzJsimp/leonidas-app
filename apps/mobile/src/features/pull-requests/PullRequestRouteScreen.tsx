@@ -1049,7 +1049,7 @@ export function PullRequestFileRouteScreen({
       </Toolbar>
       {route.params.replacingDraftId ? (
         <Text className="px-4 py-2 text-xs text-foreground-muted">
-          Select a current line, then choose “Move draft to this line” from its menu.
+          Select a current line, then choose "Move draft to this line" from its menu.
         </Text>
       ) : null}
       {viewed.error ? (

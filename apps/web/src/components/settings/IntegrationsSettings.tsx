@@ -295,7 +295,9 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
   return (
     <SettingsRow
       {...searchableSetting("browser-default-viewport")}
-      description="Tab size for you and the AI. “Fill” fits the panel. Other sizes show the device toolbar."
+      description={
+        'Tab size for you and the AI. "Fill" fits the panel. Other sizes show the device toolbar.'
+      }
       resetAction={disabled ? null : undefined}
       control={
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -1163,9 +1165,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
             >
               Add blank profile
             </MenuItem>
-            {atProfileLimit ? (
-              <MenuItem disabled>You&rsquo;ve reached the profile limit</MenuItem>
-            ) : null}
+            {atProfileLimit ? <MenuItem disabled>You've reached the profile limit</MenuItem> : null}
             <MenuSeparator />
             <MenuGroup>
               <MenuGroupLabel>Import from</MenuGroupLabel>
@@ -1333,7 +1333,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove “{profilePendingRemoval?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>Remove "{profilePendingRemoval?.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
               Leonidas deletes its cookies and logins. Desktop tabs that are open in this profile
               stay open until you close them. Browser tabs on the computer close now.
@@ -1379,7 +1379,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Clear “{profilePendingClear?.name}”’s cookies and cache?
+              Clear "{profilePendingClear?.name}"'s cookies and cache?
             </AlertDialogTitle>
             <AlertDialogDescription>
               You are signed out of its sites. Browser tabs on the computer that use this profile

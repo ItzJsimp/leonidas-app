@@ -242,7 +242,7 @@ export function BranchPicker({
                 }
               />
               <TooltipPopup side="top" className="max-w-72 whitespace-normal">
-                Uses the latest commit of the base branch’s tracked remote branch, even if its name
+                Uses the latest commit of the base branch's tracked remote branch, even if its name
                 differs. Otherwise uses the same-named branch on origin. Uses your local branch if
                 that remote branch is missing.
               </TooltipPopup>

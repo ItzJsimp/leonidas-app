@@ -85,7 +85,7 @@ export class GitHubStackRebaseFailedError extends Schema.TaggedError<GitHubStack
   override get message(): string {
     return this.cause instanceof Error && this.cause.message !== ""
       ? this.cause.message
-      : `Stack rebase stopped at PR #${this.number} after ${this.completed} layers. Earlier updates remain on GitHub; resolve the failing layer before retrying.`;
+      : `Stack rebase stopped at PR #${this.number} after ${this.completed} layers. Earlier updates remain on GitHub. Resolve the failing layer before retrying.`;
   }
 }
 

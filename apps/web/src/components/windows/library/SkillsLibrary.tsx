@@ -332,7 +332,7 @@ export function SkillsLibrary(props: {
             />
             {filtered.length === 0 ? (
               <p role="status" className="px-1 py-6 text-center text-sm text-muted-foreground">
-                No skill matches &ldquo;{trimmed}&rdquo;. Try other words.
+                No skill matches "{trimmed}". Try other words.
               </p>
             ) : (
               list(filtered)

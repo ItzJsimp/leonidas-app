@@ -8,7 +8,7 @@ in once, and you choose what it may do.
 
 ## Get the MCP URL
 
-In **Settings → Computers**, open a saved environment's menu and choose
+In **Settings > Computers**, open a saved environment's menu and choose
 **Copy MCP URL**. The URL is the environment's address followed by `/mcp`, for
 example:
 
@@ -37,7 +37,7 @@ The page names the agent and where its access goes:
   Anyone who runs that service gets the access.
 
 Only approve a sign-in you just started. To approve, enter a pairing code from
-**Settings → Computers** or from `t3 auth pairing create` on the host. A
+**Settings > Computers** or from `t3 auth pairing create` on the host. A
 browser already signed in to the environment with permission to manage access
 can approve without a code.
 
@@ -78,7 +78,7 @@ Add the environment as a custom MCP app in ChatGPT's apps settings:
 1. Create a new app or plugin with a custom MCP server.
 2. Set the server URL to `https://<environment-address>/mcp`, using the T3
    Connect address.
-3. Choose **OAuth** for authentication. ChatGPT discovers the rest; you do not
+3. Choose **OAuth** for authentication. ChatGPT discovers the rest. You do not
    need a client ID or secret.
 4. Create the app, then approve the sign-in page that opens.
 
@@ -90,6 +90,6 @@ Agents without OAuth support cannot connect.
 
 ## Remove an agent
 
-Approved agents appear under **Settings → Computers** like other clients.
-Revoke one there to cut off its access immediately. A sign-in lasts 30 days;
-after that the agent asks you to approve it again.
+Approved agents appear under **Settings > Computers** like other clients.
+Revoke one there to cut off its access immediately. A sign-in lasts 30 days.
+After that the agent asks you to approve it again.

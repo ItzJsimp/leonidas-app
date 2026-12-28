@@ -18,7 +18,7 @@ export class GitHubStackRebaseConflictError extends Schema.TaggedError<GitHubSta
   { number: Schema.Int, completed: Schema.Int },
 ) {
   override get message(): string {
-    return `PR #${this.number} conflicts with the layer below it. ${this.completed} layers were rebased; resolve #${this.number} with \`gh stack rebase\` and push.`;
+    return `PR #${this.number} conflicts with the layer below it. ${this.completed} layers were rebased. Resolve #${this.number} with \`gh stack rebase\` and push.`;
   }
 }
 

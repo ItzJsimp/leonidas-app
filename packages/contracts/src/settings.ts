@@ -946,7 +946,7 @@ export const OpenRouterSettings = makeProviderSettingsSchema(
       Schema.annotateKey({
         title: "OpenRouter API Key",
         description:
-          "Create a key at openrouter.ai/keys and paste it here. OpenRouter Free Model Router is the default; paid models are billed per token.",
+          "Create a key at openrouter.ai/keys and paste it here. OpenRouter Free Model Router is the default. Paid models are billed per token.",
         providerSettingsForm: {
           control: "password",
           placeholder: "sk-or-v1-...",

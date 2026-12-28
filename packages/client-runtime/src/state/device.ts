@@ -113,8 +113,8 @@ export function deviceToolUpdatePolicy(tools: DeviceToolVersions | undefined) {
       tool.installedVersions.length > 0 && !tool.installedVersions.includes(tool.requiredVersion),
   );
   return outdated.length > 0
-    ? "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback."
+    ? "Update pending. Required tools will install automatically when next used. The host needs network access. Leonidas does not fall back to an older install."
     : "Required tools are installed automatically when needed. Checking versions does not install or start anything.";
 }
 export const deviceToolUpdateOwnership =
-  "This computer's Leonidas server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.";
+  "This computer's Leonidas server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions. Updating only your browser or mobile app does not update a remote server.";

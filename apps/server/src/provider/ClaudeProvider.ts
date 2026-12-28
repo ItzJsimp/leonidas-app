@@ -705,7 +705,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     }) ?? apiProviderAuthMetadata(capabilities.apiProvider);
   const unsupportedUsageMessage =
     authMetadata?.type === "apiKey"
-      ? "Claude's 5-hour and weekly subscription limits require Claude subscription sign-in. This environment is using an API key; sign in with the subscription account."
+      ? "Claude's 5-hour and weekly subscription limits require Claude subscription sign-in. This environment is using an API key. Sign in with the subscription account."
       : capabilities.apiProvider !== undefined && capabilities.apiProvider !== "firstParty"
         ? `Claude subscription limits are not available for ${authMetadata?.label ?? "this backend"}.`
         : undefined;

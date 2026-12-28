@@ -1133,7 +1133,7 @@ it("reports unauthenticated when Settings turn off every signed-in host", () => 
   assert.strictEqual(auth.status, "unauthenticated");
   assert.deepStrictEqual(
     auth.detail,
-    Option.some("Every GitHub host gh is signed in to is turned off in Settings → Code."),
+    Option.some("Every GitHub host gh is signed in to is turned off in Settings > Code."),
   );
 });
 
@@ -1154,7 +1154,7 @@ it("names the environment token that overrides the Settings choice", () => {
   assert.deepStrictEqual(
     auth.detail,
     Option.some(
-      "Using GH_TOKEN from the server environment; it overrides the account chosen in Settings.",
+      "Using GH_TOKEN from the server environment. It overrides the account chosen in Settings.",
     ),
   );
   assert.strictEqual(auth.accounts?.[2]?.environmentVariable, "GH_TOKEN");

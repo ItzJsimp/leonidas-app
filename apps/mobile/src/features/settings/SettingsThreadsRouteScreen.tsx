@@ -311,8 +311,8 @@ function LegacySettingsSection() {
         />
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        Opt into retired interfaces kept for compatibility. Plan Mode restores the Build/Plan
-        control; otherwise every task runs in Build mode.
+        Turn on older controls that Leonidas keeps for compatibility. Plan Mode restores the
+        Build/Plan control. Without it, every task runs in Build mode.
       </Text>
     </View>
   );

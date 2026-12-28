@@ -311,7 +311,7 @@ function FolderTab({ folder, query }: { readonly folder: AiosNoteFolder; readonl
       </p>
       {items.length === 0 ? (
         <p role="status" className="px-1 py-6 text-center text-sm text-muted-foreground">
-          No {copy.one} matches &ldquo;{query.trim()}&rdquo;. Try other words.
+          No {copy.one} matches "{query.trim()}". Try other words.
         </p>
       ) : (
         <ul className="grid gap-0.5">
@@ -494,7 +494,7 @@ function SearchResults({ query }: { readonly query: string }) {
       </p>
       {results.length === 0 ? (
         <p role="status" className="px-1 py-6 text-center text-sm text-muted-foreground">
-          Nothing matches &ldquo;{query.trim()}&rdquo;. Try other words.
+          Nothing matches "{query.trim()}". Try other words.
         </p>
       ) : (
         <ul className="grid gap-0.5">

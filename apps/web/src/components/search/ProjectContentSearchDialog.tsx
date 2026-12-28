@@ -241,7 +241,7 @@ function OpenContentSearchDialog(props: {
             <span className="text-destructive">{search.error}</span>
           ) : search.invalidRegex ? (
             <span className="text-destructive">
-              That search pattern is not valid. Fix it, or turn off “Use regular expression”.
+              That search pattern is not valid. Fix it, or turn off "Use regular expression".
             </span>
           ) : (
             `${matches.length.toLocaleString()}${search.truncated ? "+" : ""} results in ${fileCount.toLocaleString()} files`

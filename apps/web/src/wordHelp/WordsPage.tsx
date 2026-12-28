@@ -83,7 +83,7 @@ function Practice() {
       className="mx-auto flex w-full max-w-xl flex-col gap-4"
     >
       <h2 id="word-quiz-term" className="text-xl font-semibold">
-        What does “{entry.term}” mean?
+        What does "{entry.term}" mean?
       </h2>
       <div className="flex flex-col gap-2">
         {choices.map((choice) => {

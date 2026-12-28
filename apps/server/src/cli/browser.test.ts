@@ -125,7 +125,7 @@ it.effect("setup without root does not report a host without fonts as ready", ()
   Effect.gen(function* () {
     const { commands, output } = yield* runSetup({ root: false });
     expect(output).toContain(
-      "Leonidas's browser needs fontconfig and system fonts; setup installs them.",
+      "Leonidas's browser needs fontconfig and system fonts. Setup installs them.",
     );
     expect(output).toContain("This needs root. Run:");
     expect(output).not.toContain("ready");

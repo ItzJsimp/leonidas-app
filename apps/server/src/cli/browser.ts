@@ -140,7 +140,7 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
           rootWarning ??
             (Option.isSome(browser)
               ? "This host is ready for Leonidas's browser."
-              : "Chrome's sandbox is allowed here. Leonidas's browser installs on first use; if it then reports missing libraries, run this again."),
+              : "Chrome's sandbox is allowed here. Leonidas's browser installs on first use. If it then reports missing libraries, run this again."),
         );
       }
 
@@ -157,7 +157,7 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
         }
         if (needsFonts) {
           yield* Console.log(
-            "Leonidas's browser needs fontconfig and system fonts; setup installs them.",
+            "Leonidas's browser needs fontconfig and system fonts. Setup installs them.",
           );
         }
         return yield* Console.log(`\nThis needs root. Run:\n\n  ${setupCommand}\n`);

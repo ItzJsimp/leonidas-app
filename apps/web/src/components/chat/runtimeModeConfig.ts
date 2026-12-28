@@ -17,7 +17,7 @@ export const runtimeModeConfig: Record<
   },
   auto: {
     label: "Auto",
-    description: "Supported providers approve routine actions; others still ask.",
+    description: "Supported AI services approve routine actions. Others still ask.",
     icon: SparklesIcon,
   },
   "full-access": {

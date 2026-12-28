@@ -34,7 +34,7 @@ A computer marked **Client not supported** runs a Leonidas version that cannot
 talk to this app. The message under its name says which side to update.
 
 Saved computers and computers discovered through T3 Connect are selected by
-default. Uncheck any you do not want to set up; this does not disconnect them.
+default. Uncheck any you do not want to set up. This does not disconnect them.
 Continue when your selected computers are connected. Setup checks
 agents across the selected computers, then offers project import grouped by computer.
 

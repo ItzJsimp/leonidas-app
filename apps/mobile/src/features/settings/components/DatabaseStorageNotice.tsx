@@ -29,8 +29,8 @@ export function DatabaseStorageNotice({ target }: { readonly target: SettingsTar
       <View className="gap-3 p-4">
         <Text className="text-sm text-muted-foreground">
           Old history is cleaned up automatically, but this database still holds the freed space.
-          Run this command on {target.label} to return it to disk; it pauses and restarts the
-          background service. Quit the desktop app first if it hosts this environment.
+          Run this command on {target.label} to return it to disk. The command pauses and restarts
+          the background service. Quit the desktop app first if it hosts this environment.
         </Text>
         <Text selectable className="font-mono text-sm text-foreground">
           {status.compactCommand}

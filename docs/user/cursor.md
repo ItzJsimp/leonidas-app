@@ -22,11 +22,11 @@ updates automatically when sign-in finishes. This works when connected to a remo
 On mobile, use **Settings > AI accounts** for an already configured Cursor instance.
 
 Each provider instance keeps its own login on the environment that runs it. Your Cursor editor and
-CLI login are separate. A configured `CURSOR_API_KEY` overrides browser sign-in; remove that override
+CLI login are separate. A configured `CURSOR_API_KEY` overrides browser sign-in. Remove that override
 to use the browser flow.
 
 Use **Change account** or **Sign out** in the same settings section. Both stop that
-instance's running threads and keep their history. Sign-out forgets the saved credential; to revoke
+instance's running threads and keep their history. Sign-out forgets the saved credential. To revoke
 the generated key before it expires, remove it from your Cursor dashboard's API keys.
 
 ## V2 Capability Mapping

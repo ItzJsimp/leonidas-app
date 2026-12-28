@@ -435,10 +435,10 @@ export function ThemeEditorPanel({
 
   const appearanceLockReason = (appearance: ThemeAppearance): string | null => {
     if (editableAppearances && !editableAppearances.includes(appearance)) {
-      return `“${editingTheme?.label}” has no ${appearance} palette. Create a theme with the same name to add one.`;
+      return `"${editingTheme?.label}" has no ${appearance} palette. Create a theme with the same name to add one.`;
     }
     if (!isEditing && takenAppearances.includes(appearance)) {
-      return `“${mergeTarget?.label}” already has a ${appearance} palette.`;
+      return `"${mergeTarget?.label}" already has a ${appearance} palette.`;
     }
     return null;
   };
@@ -770,7 +770,7 @@ export function ThemeEditorPanel({
         const editedModes = getThemeModes(editingTheme);
         const collision = editedModes.find((mode) => takenAppearances.includes(mode));
         if (collision) {
-          setError(`“${mergeTarget.label}” already has a ${collision} palette. Pick another name.`);
+          setError(`"${mergeTarget.label}" already has a ${collision} palette. Pick another name.`);
           return;
         }
         mergedAppearance = editedModes[0] ?? null;
@@ -811,7 +811,7 @@ export function ThemeEditorPanel({
       } else if (mergeTarget) {
         if (takenAppearances.includes(activeAppearance)) {
           setError(
-            `“${mergeTarget.label}” already has light and dark palettes. Pick another name.`,
+            `"${mergeTarget.label}" already has light and dark palettes. Pick another name.`,
           );
           return;
         }
@@ -1185,7 +1185,7 @@ export function ThemeEditorPanel({
             <Button disabled={!name.trim()} size="sm" onClick={handleSubmit}>
               {isEditing ? (
                 mergeTarget ? (
-                  `Merge into “${mergeTarget.label}”`
+                  `Merge into "${mergeTarget.label}"`
                 ) : (
                   "Save changes"
                 )

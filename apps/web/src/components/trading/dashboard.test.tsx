@@ -226,7 +226,7 @@ describe("DashboardView copy", () => {
       "Net return",
       "Pass rate",
       "Firm fees per Funded account",
-      "Your journey",
+      "Your progress",
     ]) {
       expect(html).toContain(word);
     }

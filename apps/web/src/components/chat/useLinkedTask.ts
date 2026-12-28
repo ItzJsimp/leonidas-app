@@ -57,7 +57,7 @@ export function useLinkedTask(environmentId: EnvironmentId, threadId: string, po
       },
     });
     if (result._tag !== "Success") {
-      toastManager.add({ type: "error", title: failureTitle, description: "Please try again." });
+      toastManager.add({ type: "error", title: failureTitle, description: "Try again." });
     }
     refresh();
   };

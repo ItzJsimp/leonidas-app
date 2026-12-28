@@ -125,7 +125,7 @@ export function FixesPane(props: {
     mark(keys, true);
     toastManager.add({
       type: "info",
-      title: `“${flag.wrong}” marked as fine. Scribe still fixes it.`,
+      title: `"${flag.wrong}" marked as fine. Scribe still fixes it.`,
       timeout: 6000,
       actionProps: { children: "Undo", onClick: () => mark(keys, false) },
     });
@@ -241,7 +241,7 @@ export function FixesPane(props: {
           </SelectionBar>
           {rows.length === 0 ? (
             <p className="border-t border-border px-3.5 py-3 text-sm text-muted-foreground">
-              No word or spelling matches “{query.trim()}”.
+              No word or spelling matches "{query.trim()}".
             </p>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
@@ -453,7 +453,7 @@ function NormalWordsBadge(props: {
           ))}
         </ul>
         <p className="border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
-          “Fine as it is” keeps the fix and removes only the warning. Saved on this computer.
+          "Fine as it is" keeps the fix and removes only the warning. Saved on this computer.
         </p>
       </PopoverPopup>
     </Popover>

@@ -282,7 +282,7 @@ export const BOTTLENECK_ADVICE: Record<string, string> = {
   processor:
     "All processor cores are busy. Close other heavy apps, or a processor with more cores helps.",
   "one processor thread":
-    "The app uses one core at a time. A faster processor per core helps; more cores do not.",
+    "The app uses one core at a time. A faster processor per core helps. More cores do not.",
   memory: "Memory runs out. Close other apps, or more memory is the best upgrade for this work.",
   graphics:
     "The graphics card is at its limit. Lower the graphics settings, or a stronger card helps.",

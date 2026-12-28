@@ -48,7 +48,7 @@ export function VoiceStep({
           <div className="rounded-lg border bg-card p-4">
             <h2 className="text-sm font-medium">Try one sentence</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Press the mic, say “Help me plan my first project,” then press Stop.
+              Press the mic, say "Help me plan my first project," then press Stop.
             </p>
             <div className="mt-3 flex items-center gap-3">
               <ComposerVoiceButton

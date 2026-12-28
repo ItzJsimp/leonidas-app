@@ -37,7 +37,7 @@ import { RuntimePolicyV2 } from "./RuntimePolicy.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 
 export const ROLLBACK_FAILED_MESSAGE =
-  "The provider could not roll back this conversation. Try again; if it keeps failing, check the provider and server logs.";
+  "The provider could not roll back this conversation. Try again. If it keeps failing, check the provider and server logs.";
 
 export class CheckpointRollbackExecutionError extends Schema.TaggedError<CheckpointRollbackExecutionError>()(
   "CheckpointRollbackExecutionError",

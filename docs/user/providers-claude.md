@@ -1,7 +1,7 @@
 # Claude
 
 Leonidas uses Claude Code's login and configuration. Start with the default provider
-for one account; [provider setup](./install.md#providers) covers installation and
+for one account. [Provider setup](./install.md#providers) covers installation and
 shared provider settings.
 
 For browser access across Claude accounts and other providers, use the [shared browser](./shared-browser.md).
@@ -91,11 +91,11 @@ between turns in the same Claude session.
 Add an **OpenRouter** instance in **Settings > AI accounts**, create an API key at
 [openrouter.ai/keys](https://openrouter.ai/keys), and paste it into the API key field.
 OpenRouter runs through the Claude Code runtime, so Claude Code CLI must be installed
-on the machine running the Leonidas environment; an OpenRouter key is enough for model
+on the machine running the Leonidas environment. An OpenRouter key is enough for model
 access, and no Claude subscription is required.
 Leonidas discovers OpenRouter's tool-capable text models and current token prices
 automatically. **OpenRouter Free Model Router** is the default and routes to an available
-free model; paid models are billed per token by OpenRouter. You can select any discovered
+free model. Paid models are billed per token by OpenRouter. You can select any discovered
 model in the chat model picker.
 
 The model list refreshes periodically. Use **Add custom model** for a model that is not

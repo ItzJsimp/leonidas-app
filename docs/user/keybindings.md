@@ -1,11 +1,11 @@
 # Keybindings
 
-Customize shortcuts in **Settings → Shortcuts** on web and desktop. That page
+Customize shortcuts in **Settings > Shortcuts** on web and desktop. That page
 also lists the command IDs and defaults available in your version.
 
 ## Composer controls
 
-In **Settings → Chats → Send shortcut**, choose whether Enter sends, requires
+In **Settings > Chats > Send shortcut**, choose whether Enter sends, requires
 `mod+Enter` for multiline prompts, or always requires `mod+Enter`. `Shift+Enter`
 inserts a new line. This applies to the web and desktop composer at desktop widths.
 
@@ -13,7 +13,7 @@ inserts a new line. This applies to the web and desktop composer at desktop widt
 `mod+Enter` to do the opposite for one message, even when the send shortcut
 requires a modifier. `mod+Alt+Enter` sends, keeps that thread running in the
 background, and opens a fresh new-thread composer. In a new thread, `mod+Enter`
-does the same. Change these shortcuts in **Settings → Shortcuts** under
+does the same. Change these shortcuts in **Settings > Shortcuts** under
 **Composer: Opposite Queue or Steer Action**, **Composer: Start in Background**,
 or **Composer: Send and Start New Thread**. These bindings take priority over the
 send shortcut. Click the send button to use the configured follow-up behavior.
@@ -50,8 +50,8 @@ in Settings.
 
 With a PR open in the right panel or on the Pull Requests page, use `mod+shift+c`
 to copy its URL and `mod+shift+k` to copy its number with a `#` prefix.
-Both shortcuts can be changed in Settings. Search for “Copy Link or Thread ID”
-or “Copy Number”. They copy the selected PR and leave terminal input alone.
+Both shortcuts can be changed in Settings. Search for "Copy Link or Thread ID"
+or "Copy Number". They copy the selected PR and leave terminal input alone.
 
 ## Find in a diff
 
@@ -75,7 +75,7 @@ In a new thread, `Cmd+Shift+H` moves the draft to the next machine.
 
 In the composer, Return sends and `Shift+Return` inserts a new line. `Cmd+Return`
 also sends. To make Return insert a new line instead, change the Return key
-behavior in Settings → Keyboard.
+behavior in Settings > Keyboard.
 
 ## Edit the configuration file
 
@@ -93,7 +93,7 @@ It is a JSON array of rules:
 Leonidas creates the file with its defaults and adds new defaults on later startups.
 New defaults do not replace commands you customized. If a new default overlaps one
 of your shortcuts, [rule order](#precedence) decides which runs.
-Invalid rules are ignored; if the file cannot be parsed, Leonidas uses defaults.
+Invalid rules are ignored. If the file cannot be parsed, Leonidas uses defaults.
 
 ## Rule shape
 
@@ -132,8 +132,8 @@ Combine keys with `!` for not, `&&` for and, `||` for or, and parentheses:
 ## Find in the current thread
 
 `chat.find` searches conversation messages and proposed plans in the active thread. Entering a
-query searches the entire thread, including older messages. Thread search requires server support;
-update an older server to enable it. Select **Retry** if a search fails. It defaults to
+query searches the entire thread, including older messages. Thread search requires server support.
+Update an older server to enable it. Select **Retry** if a search fails. It defaults to
 `mod+f` outside terminals and previews. Press **Enter** or **Shift+Enter** to move between matches,
 and **Escape** to close find.
 
@@ -146,7 +146,7 @@ a shortcut.
 ## Commands with special behavior
 
 `thread.stop` interrupts the running turn in the focused thread. It defaults to `mod+.`
-while a turn runs and the terminal is not focused. Change it in **Settings → Shortcuts**.
+while a turn runs and the terminal is not focused. Change it in **Settings > Shortcuts**.
 
 `thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
 bottom of the sidebar, such as unpin, settle, snooze, archive, or discarding a
@@ -175,14 +175,14 @@ its own tabs, so bind another key there.
 
 In the desktop app, `mod+w` closes the focused terminal or the active right-panel
 tab. When nothing remains to close, it closes the window. In a browser, `mod+w`
-closes the browser tab; rebind `rightPanel.close` and `terminal.close` to an available
+closes the browser tab. Rebind `rightPanel.close` and `terminal.close` to an available
 shortcut such as `alt+w`.
 
 `mod+shift+t` reopens the last closed tab across the app, including files,
 diffs, pull requests, browsers, and devices, in the order you closed them.
 A browser opens in a fresh session without its old page history. Incognito tabs
 can reopen until you reload or quit the app. This shortcut does not undo deleted work.
-Browsers also use it to reopen browser tabs; choose another binding in Settings
+Browsers also use it to reopen browser tabs. Choose another binding in Settings
 if the browser takes it first.
 
 Many defaults include `!terminalFocus` so they do not intercept terminal input.
@@ -192,8 +192,8 @@ Keep that condition when remapping them if you want the same behavior.
 
 Use `Cmd+Q` on macOS or `Ctrl+Q` on Windows and Linux. In the default **Hold** mode,
 hold for 1.2 seconds or press twice within 500 milliseconds. Holding requires
-keyboard repeat; if repeat is disabled, use two presses or the application menu.
+keyboard repeat. If repeat is disabled, use two presses or the application menu.
 
-Change **Settings → General → Quit key behavior** to **Direct** for a
+Change **Settings > General > Quit key behavior** to **Direct** for a
 single press or **Double press** for two presses only. Choosing **Quit** from the
 application menu always quits immediately.

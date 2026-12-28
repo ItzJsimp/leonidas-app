@@ -413,7 +413,7 @@ export const make = Effect.fn("EasDeviceHost.make")(function* (config: EasDevice
           return Effect.fail(
             unavailable(
               pending > 0
-                ? `${limit} ${pending === 1 ? "A session" : `${pending} sessions`} that failed to start or stop ${pending === 1 ? "is" : "are"} still being cleaned up; try again shortly.`
+                ? `${limit} ${pending === 1 ? "A session" : `${pending} sessions`} that failed to start or stop ${pending === 1 ? "is" : "are"} still being cleaned up. Try again soon.`
                 : `${limit} Close one in the Device panel first.`,
             ),
           );

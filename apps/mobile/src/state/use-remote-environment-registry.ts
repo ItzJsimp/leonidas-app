@@ -173,7 +173,7 @@ export function useRemoteConnections() {
       if (environment.isRelayManaged) {
         Dialog.alert(
           "Remove from this device?",
-          `Forget ${environment.environmentLabel} and its saved chats on this device.\n\nIt stays in your remote access account. To free its space, remove it under Remote access account → Remote access.`,
+          `Forget ${environment.environmentLabel} and its saved chats on this device.\n\nIt stays in your remote access account. To free its space, remove it under Remote access account > Remote access.`,
           [
             { text: "Cancel", style: "cancel" },
             {

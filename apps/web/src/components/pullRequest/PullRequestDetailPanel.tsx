@@ -235,7 +235,7 @@ const ACTION_FAILURE_HINTS: Record<PullRequestAction, string> = {
 };
 
 const UPDATE_BRANCH_REBASE_FAILURE_HINT =
-  "The service refused it. A rebase stops at the first commit that does not apply cleanly; updating with a merge commit may still work.";
+  "The service refused it. A rebase stops at the first commit that does not apply cleanly. Updating with a merge commit may still work.";
 
 const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string }> = [
   { value: "summary", label: "Summary" },

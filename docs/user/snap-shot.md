@@ -39,7 +39,7 @@ Select the shortcut in Settings, press the new keys, then **Save**. On macOS and
 a modifier pair such as Command+Command or Ctrl+Ctrl, or a key chord. Leonidas refuses shortcuts
 that collide with its own keybindings or that the operating system already reserves.
 
-On Linux, choose a key chord; modifier pairs are not supported. On Niri and Hyprland the shortcut
+On Linux, choose a key chord. Modifier pairs are not supported. On Niri and Hyprland the shortcut
 lives in your compositor config, so **Change shortcut** reopens setup to review the change.
 
 ## Include app text
@@ -75,7 +75,7 @@ install so GNOME discovers it, then enable it from setup or from GNOME's Extensi
 has disabled all user extensions, turn them on there first. Disable or remove the extension in
 GNOME's Extensions app to revoke access.
 
-**KDE Plasma 6.** Install the bundled capture helper during setup; no sign-out is needed. If the
+**KDE Plasma 6.** Install the bundled capture helper during setup. No sign-out is needed. If the
 shortcut does not fire, check Leonidas under **System Settings** > **Keyboard** > **Shortcuts**. If a
 shortcut using Shift and a number does not work on your keyboard layout, use a letter chord instead.
 Remove the helper from **Manage capture** > **Access** > **Advanced**.
@@ -84,8 +84,8 @@ Remove the helper from **Manage capture** > **Access** > **Advanced**.
 **Review changes**. Leonidas shows the exact change it will make to your Hyprland config. **Save
 shortcut** writes only that change, keeps a backup, and reloads Hyprland. Approve the screen-sharing
 prompt for the helper if one appears. On Omarchy, bind in your own config, not the shipped defaults.
-Some Hyprland versions return an "access denied" image instead of an error when capture is blocked;
-check the helper's screen-sharing permission.
+Some Hyprland versions return an "access denied" image instead of an error when capture is blocked.
+Check the helper's screen-sharing permission.
 
 **Niri.** Choose a shortcut and select **Review changes**. Leonidas shows the exact binding it will
 add to your Niri config, validates the result, keeps a backup, and saves it when you approve. Niri

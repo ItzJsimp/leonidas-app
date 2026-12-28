@@ -86,10 +86,10 @@ describe("flags on grouped fixes", () => {
 
   it("says why in one plain sentence", () => {
     expect(flagReason({ wrong: "Leo", kind: "name", fine: false }, "Leonidas")).toBe(
-      "A first name. Every “Leo” you say becomes “Leonidas”.",
+      'A first name. Every "Leo" you say becomes "Leonidas".',
     );
     expect(flagReason({ wrong: "Cloud", kind: "word", fine: false }, "Claude")).toBe(
-      "A common English word. Every “Cloud” you say becomes “Claude”.",
+      'A common English word. Every "Cloud" you say becomes "Claude".',
     );
   });
 

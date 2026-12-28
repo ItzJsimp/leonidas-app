@@ -96,7 +96,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
     ) {
       return yield* new OutdatedHostUpdateError({
         environmentId,
-        message: `Update Leonidas on ${descriptor.label} manually; it cannot update itself.`,
+        message: `Update Leonidas on ${descriptor.label} manually. It cannot update itself.`,
       });
     }
 

@@ -43,7 +43,7 @@ export function SpeedReachedCard(props: {
               ? `of top speed for the ${props.rows.filter((row) => row.pct !== null).length === 1 ? "part" : "parts"} checked so far.`
               : props.overall >= 95
                 ? "of top speed. Nothing is holding it back."
-                : "of top speed. Tuning can unlock the rest."}
+                : "of top speed. Tuning can give you the rest."}
         </span>
       </div>
       <ul className="flex flex-col gap-3">

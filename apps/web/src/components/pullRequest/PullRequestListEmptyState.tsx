@@ -92,7 +92,7 @@ export function PullRequestListEmptyState({
     return (
       <PullRequestListGhost
         rows={5}
-        caption={`Searching every code service for “${query.length > 48 ? `${query.slice(0, 48)}…` : query}”`}
+        caption={`Searching every code service for "${query.length > 48 ? `${query.slice(0, 48)}…` : query}"`}
       />
     );
   }
@@ -103,7 +103,7 @@ export function PullRequestListEmptyState({
         <BranchMark joined={false} />
         <EmptyHeader>
           <EmptyTitle>
-            Nothing matches “{query.length > 48 ? `${query.slice(0, 48)}…` : query}”
+            Nothing matches "{query.length > 48 ? `${query.slice(0, 48)}…` : query}"
           </EmptyTitle>
           <EmptyDescription>
             Leonidas searched your code services. Try fewer words, or search by number, author or

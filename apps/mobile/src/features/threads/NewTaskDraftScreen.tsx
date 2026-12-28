@@ -1277,7 +1277,7 @@ export function NewTaskDraftScreen(props: {
     ) {
       Alert.alert(
         "Usage limits",
-        "Send /usage-limits inside a chat, or open Settings → Usage → Limits.",
+        "Send /usage-limits inside a chat, or open Settings > Usage > Limits.",
       );
       return;
     }

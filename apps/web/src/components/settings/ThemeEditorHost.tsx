@@ -86,7 +86,7 @@ export function ThemeEditorHost() {
       stackedThreadToast({
         type: "success",
         title: `${savedTheme.label} created`,
-        description: "It’s now active.",
+        description: "It's now active.",
       }),
     );
     return true;

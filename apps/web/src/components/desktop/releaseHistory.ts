@@ -107,8 +107,8 @@ export async function fetchReleaseHistory(
   if (!response.ok)
     throw new Error(
       response.status === 403 || response.status === 429
-        ? "GitHub temporarily limited requests. Please try again later."
-        : "Could not load release history. Please try again.",
+        ? "GitHub limited requests for a short time. Try again later."
+        : "Could not load release history. Try again.",
     );
   const value: unknown = await response.json();
   return {
