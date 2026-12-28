@@ -41,6 +41,7 @@ import { projectEnvironment } from "../../state/projects";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 
 import { useAtomCommand } from "../../state/use-atom-command";
+import { queueNewComputerSettings } from "../../connection/newComputerSettings";
 import { connectPairing } from "../../connection/onboarding";
 
 import { ChatGptWelcomeCoordinator } from "../settings/ChatGptWelcomeCoordinator";
@@ -697,6 +698,7 @@ export function PairingForm({
     if (!mountedRef.current) return;
     setIsPairing(false);
     if (result._tag === "Success") {
+      queueNewComputerSettings(result.value);
       onPaired(result.value);
       return;
     }
