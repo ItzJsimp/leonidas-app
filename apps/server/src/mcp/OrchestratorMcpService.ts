@@ -2397,7 +2397,7 @@ const make = Effect.gen(function* () {
               ...row,
               warning: `Other chats work on this card now: ${row.otherChats
                 .map((chat) => chat.title)
-                .join(", ")}. Do not repeat their work; read the card history first.`,
+                .join(", ")}. Do not repeat their work. Read the card history first.`,
             }
           : row;
       }),
@@ -3640,7 +3640,7 @@ const make = Effect.gen(function* () {
                       refusal.mode === "runtime"
                         ? "runtime_mode_escalation_denied"
                         : "interaction_mode_escalation_denied",
-                      `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's; its user changed it while the task was being cancelled.`,
+                      `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's. Its user changed it while the task was being cancelled.`,
                     ),
               ),
             ),

@@ -144,7 +144,7 @@ export function distillRosettaHandoff(input: RosettaHandoffInput): RosettaHandof
     input.coverage,
     "## Original user request",
     originalRequest === undefined
-      ? "Not present in the selected history; recover it from the source thread."
+      ? "Not present in the selected history. Recover it from the source thread."
       : itemLine(originalRequest, 1_600),
     "## Recent user requests",
     recentRequests.length === 0

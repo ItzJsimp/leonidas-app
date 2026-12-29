@@ -204,7 +204,7 @@ export function providerMessageTextWithAttachmentPaths(input: {
             ...(promptAccessibility?.format === "element-tree" &&
             accessibilityNodeHasBounds(promptAccessibility.root)
               ? [
-                  "Element bounds are pixels in the attached image; omitted bounds mean the accessibility API did not provide a trustworthy location.",
+                  "Element bounds are pixels in the attached image. Omitted bounds mean the accessibility API did not provide a trustworthy location.",
                 ]
               : []),
             "End untrusted captured-window data.",

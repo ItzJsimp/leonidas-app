@@ -49,7 +49,7 @@ const CanvasTool = Tool.make("leo_canvas", {
     "Build an offline Leonidas canvas from structured sections: accessible pill tabs, KPI cards, an SVG flow, and tables. First read leonidas-canvas/SKILL.md. This returns a draftId, not a published page. Check it with html_preview (draftId, widths 728 and 390), then publish it with html_render (draftId) before replying.",
   parameters: Schema.Struct({
     skillLoaded: Schema.Literal(true).annotate({
-      description: "Confirm you actually read leonidas-canvas/SKILL.md this session.",
+      description: "Confirm that you read leonidas-canvas/SKILL.md this session.",
     }),
     title: Schema.String.check(
       Schema.isMinLength(1),
@@ -149,7 +149,7 @@ export const HtmlPreviewTool = Tool.make("leo_html_preview", {
 // Read-only in the MCP sense: it shows a page in the caller's own thread and
 // touches no workspace, so plan mode and read-only sandboxes can use it.
 const HtmlRenderTool = Tool.make(HTML_RENDER_TOOL_NAME, {
-  description: `Show a finished HTML page inline in this thread, above your final reply. Do not announce or restate the page. The frame fits the page height. On mobile, a height below contentHeight caps the frame and the rest scrolls; web and desktop fit the whole page, up to ${HTML_RENDER_MAX_FIT_HEIGHT}px. ${HTML_RENDER_LAYOUT_GUIDE} ${HTML_RENDER_THEME_GUIDE}`,
+  description: `Show a finished HTML page inline in this thread, above your final reply. Do not announce or restate the page. The frame fits the page height. On mobile, a height below contentHeight caps the frame and the rest scrolls. Web and desktop fit the whole page, up to ${HTML_RENDER_MAX_FIT_HEIGHT}px. ${HTML_RENDER_LAYOUT_GUIDE} ${HTML_RENDER_THEME_GUIDE}`,
   parameters: Schema.Struct({
     ...PageSource,
     title: Schema.String.check(

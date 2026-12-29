@@ -18,7 +18,7 @@ export const WorktreeMcpHandoffInput = Schema.Struct({
   startFromOrigin: Schema.optional(
     Schema.Boolean.annotate({
       description:
-        "True: fetch, start from the remote ref; check `startedFromOrigin`. Default: server setting.",
+        "True: fetch, start from the remote ref. Check `startedFromOrigin`. Default: server setting.",
     }),
   ),
   path: Schema.optional(

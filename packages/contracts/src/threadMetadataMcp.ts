@@ -70,7 +70,7 @@ export const ThreadMetadataMcpUpdateInput = Schema.Struct({
       case "goal":
         return input.goalControl !== undefined && input.title === undefined
           ? true
-          : "goal requires goalControl only; starting or resuming requires explicit user spending approval.";
+          : "goal requires goalControl only. Starting or resuming requires explicit user spending approval.";
       case "rename":
         return input.title !== undefined ? true : "rename requires title.";
       case "regenerate_title":

@@ -33,7 +33,7 @@ Link each PR you create, take over, or push to: one link_pull_request per PR, fu
 export const PULL_REQUEST_INSTRUCTIONS = `${PULL_REQUEST_HANDOFF_INSTRUCTIONS}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
 
 const WAITING_INSTRUCTIONS = `<waiting_handoff>
-Leonidas shows the user when you are waiting on a shell command, a subagent, an app tool or a web call, and what it is. When such a wait ends and you continue, open your next message with one short line naming what finished and that you are carrying on, for example "The test run finished; continuing with the fix." Say it once per wait, not per tool call, and skip it for instant reads and searches.
+Leonidas shows the user when you are waiting on a shell command, a subagent, an app tool or a web call, and what it is. When such a wait ends and you continue, open your next message with one short line naming what finished and that you are carrying on, for example "The test run finished. Continuing with the fix." Say it once per wait, not per tool call, and skip it for instant reads and searches.
 A background wake (a task, subagent or monitor that finished) continues the same reply. If work still runs, write 1 to 3 lines: no status line, no summary, no Dock. Write the full reply once, when all work is done or the result needs the user.
 </waiting_handoff>`;
 
@@ -56,7 +56,7 @@ export function setSharedBrowserAccess(enabled: boolean): void {
 }
 
 const SHARED_BROWSER_INSTRUCTIONS = `<shared_browser>
-For sites that need the user's website logins, such as "open my Whop course", call preview_status and select the Shared browser profile. Pass profileId="leonidas-shared-browser" and reuseExistingTab=false to preview_open. Provider accounts share saved website logins in that environment. Keep development servers and public pages in ordinary Preview profiles. The user signs in once inside the shared profile; pause for passwords, MFA, or CAPTCHA. If the profile is not listed, report that shared access is off or unavailable. Ask before any action that buys, posts, or sends. Respect human tab ownership and use your own tab for actions.
+For sites that need the user's website logins, such as "open my Whop course", call preview_status and select the Shared browser profile. Pass profileId="leonidas-shared-browser" and reuseExistingTab=false to preview_open. Provider accounts share saved website logins in that environment. Keep development servers and public pages in ordinary Preview profiles. The user signs in once inside the shared profile. Pause for passwords, MFA, or CAPTCHA. If the profile is not listed, report that shared access is off or unavailable. Ask before any action that buys, posts, or sends. Respect human tab ownership and use your own tab for actions.
 </shared_browser>`;
 
 export function setAiLevelSetting(level: AiLevel, since: string): void {

@@ -66,7 +66,7 @@ const ProjectReadTool = Tool.make("leo_project_read", {
 const ProjectCreateTool = Tool.make("leo_project_create", {
   ...shared,
   description:
-    "Register a project folder. `createWorkspaceRootIfMissing` creates it; a registered folder is rejected unless `shareFolder`. `startIn`: child folder its agents begin in. No `workspaceRoot`: makes a git repo from `title` with README, icon, first commit (`commitError` on failure; project still exists). Clone first with `leo_project_clone` if needed.",
+    "Register a project folder. `createWorkspaceRootIfMissing` creates it. A registered folder is rejected unless `shareFolder`. `startIn`: child folder its agents begin in. No `workspaceRoot`: makes a git repo from `title` with README, icon, first commit (`commitError` on failure; project still exists). Clone first with `leo_project_clone` if needed.",
   parameters: Schema.Struct({
     ...ProjectCreatePayload.fields,
     workspaceRoot: Schema.optional(ProjectCreatePayload.fields.workspaceRoot),
@@ -100,7 +100,7 @@ const ProjectCloneTool = Tool.make("leo_project_clone", {
 const ThreadLaunchTool = Tool.make("leo_thread_launch", {
   ...shared,
   description:
-    "Create one new top-level thread, bound to its workspace before the agent starts. Task in `message`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`); modes cannot exceed yours. No retry key: after an error or lost reply, check `leo_thread_list` before retrying. Follow it with `leo_thread_read` or `leo_thread_wait`. Mention it as `[title](t3-thread://v1/<threadId>)`.",
+    "Create one new top-level thread, bound to its workspace before the agent starts. Task in `message`. Omit `projectId`, model and modes to inherit yours (outside a thread, pass `projectId` or `scratch`). Modes cannot exceed yours. No retry key: after an error or lost reply, check `leo_thread_list` before retrying. Follow it with `leo_thread_read` or `leo_thread_wait`. Mention it as `[title](t3-thread://v1/<threadId>)`.",
   parameters: Schema.Struct({
     projectId: Schema.optional(ProjectId),
     scratch: Schema.optional(

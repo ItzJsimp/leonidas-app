@@ -91,7 +91,7 @@ const handlers = {
       return {
         htmlRender: reference,
         message:
-          "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.",
+          "Shown to the reader above your reply. Don't mention or describe the page. Reply with only what it doesn't already say.",
       };
     }),
   ),

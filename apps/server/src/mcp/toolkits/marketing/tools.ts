@@ -142,7 +142,7 @@ const MarketingDraftSaveTool = Tool.make("leo_marketing_draft_save", {
 
 const MarketingApprovalRequestTool = Tool.make("leo_marketing_approval_request", {
   description:
-    "Ask a person to approve one public act (publish, send or spend) for one draft. Give an honest cost estimate in USD, 0 when free. Only a person can approve; the ticket waits in the approval queue.",
+    "Ask a person to approve one public act (publish, send or spend) for one draft. Give an honest cost estimate in USD, 0 when free. Only a person can approve. The ticket waits in the approval queue.",
   parameters: Schema.Struct({
     postId: MarketingPostId,
     act: MarketingPublicAct,
