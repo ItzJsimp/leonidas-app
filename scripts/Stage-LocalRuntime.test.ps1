@@ -99,5 +99,28 @@ if ((& $merge $clean) -ne $merged) { throw 'The same merge must give the same co
 if ((git -C $repo rev-parse HEAD) -ne $head) { throw 'A merge must not move a checkout.' }
 if ((& $merge $other) -ne "conflict`na.txt") { throw "A conflict must name its file, got $(& $merge $other)." }
 if ((& $merge $base) -ne 'landed') { throw 'A change that main holds must count as landed.' }
+# App builds: each sha is a link into a reused folder, and a folder that a program runs from is left alone.
+$apps = Join-Path $state 'apps'
+New-Item -ItemType Directory $apps | Out-Null
+function Publish([string]$Sha, [string]$Current, [string[]]$InUse) {
+    $source = Join-Path $state "source-$Sha"
+    New-Item -ItemType Directory $source | Out-Null
+    Set-Content -LiteralPath (Join-Path $source 'Leonidas Code.exe') -Value $Sha
+    $app = Publish-LocalApp $apps $source $Sha $Current $InUse
+    if ((Get-Content -LiteralPath (Join-Path $app 'Leonidas Code.exe')) -ne $Sha) { throw "apps/$Sha must hold its own build." }
+    $target = (Get-Item -LiteralPath $app).Target
+    if ($target) { Split-Path -Leaf $target }
+}
+$first = Publish 'one' '' @()
+$second = Publish 'two' 'one' @(Join-Path $apps 'one/Leonidas Code.exe')
+if ($first -ne 'app-a' -or $second -ne 'app-b') { throw "The first builds must use app-a then app-b, got $first, $second." }
+# The running app was started through its link, so its process path names the link.
+$third = Publish 'three' 'two' @("$apps\two\Leonidas Code.exe")
+if ($third -ne 'app-a') { throw "A build must reuse the folder that nothing runs from, got $third." }
+if ((Get-Content -LiteralPath (Join-Path $apps 'two/Leonidas Code.exe')) -ne 'two') { throw 'The running app must not change.' }
+$held = @("$apps\app-a\x.exe", "$apps\APP-B\x.exe", "$apps\app-c\x.exe")
+if (Publish 'four' 'three' $held) { throw 'With each folder in use, the build must get its own folder.' }
+Remove-LocalApp (Join-Path $apps 'three')
+if (-not (Test-Path -LiteralPath (Join-Path $apps 'app-a/Leonidas Code.exe'))) { throw 'Removing a link must keep the folder.' }
 Remove-Item $state -Recurse -Force
 Write-Host 'Stage-LocalRuntime gate checks passed.'

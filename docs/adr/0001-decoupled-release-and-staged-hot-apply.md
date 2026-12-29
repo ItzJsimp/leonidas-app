@@ -11,7 +11,7 @@ The first version built only `main`, refused every build when one desktop file c
 
 - **Source:** a local build is `main` plus each change the owner approved in a chat. A change lands 2 hours after approval, when its checks pass. A failed landing keeps the change in the app and returns it to its chat. We accept that the owner's app can run code that has not passed the merge checks. The smoke test and the rollback stay.
 - **Apply:** interface changes reload at once. An approved server change restarts the app after running agents wait at a safe point, inside a tool call, so their turns stay open and `RestartContinuation` resumes them. After 5 minutes the owner decides. Other server changes wait for an idle moment.
-- **Desktop shell:** a change there builds a whole app into `local-runtime/apps/<sha>` and starts it from that folder. The installed app is never overwritten, and it takes over again when a local app does not finish its start.
+- **Desktop shell:** a change there builds a whole app into `local-runtime/apps/<sha>` and starts it from there. That path is a link to one of a few reused folders, because Windows Firewall asks once for each program path. The installed app is never overwritten, and it takes over again when a local app does not finish its start.
 - **Team releases:** two a day, in the hour after 8 AM and 8 PM Arizona time, from the newest commit that passed CI. This replaces the 2-hour quiet window. `Release-Urgent` and Pause stay.
 
 We rejected landing first with a faster build, because the merge checks would still come before every test in the app. We rejected ending an agent's turn at the pause, because a parent agent would read that as a finished helper.

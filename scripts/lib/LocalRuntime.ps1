@@ -20,6 +20,45 @@ function Repair-TaskPriority([string]$TaskName) {
     Set-ScheduledTask -InputObject $task | Out-Null
 }
 
+# A link goes alone: the reused folder behind it stays.
+function Remove-LocalApp([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item.LinkType) { [IO.Directory]::Delete($Path) }
+    elseif ($item) { Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# The only folders an app build runs from. Windows Firewall asks once for each program path.
+$LocalAppSlots = 'app-a', 'app-b', 'app-c'
+
+# Moves an app build into a free reused folder and makes apps/<sha> a link to it. Windows sees the reused folder,
+# so it does not ask again. The app still reads its sha from the path it started with.
+function Publish-LocalApp([string]$Apps, [string]$Source, [string]$Sha, [string]$CurrentSha, [string[]]$InUse) {
+    $Apps = [IO.Path]::GetFullPath($Apps)
+    $links = @(Get-ChildItem -LiteralPath $Apps -Directory | Where-Object LinkType)
+    $slots = foreach ($name in $LocalAppSlots) {
+        $dir = Join-Path $Apps $name
+        # A program started through a link reports the link's path.
+        $paths = @($dir) + @($links | Where-Object { $_.Target -eq $dir } | ForEach-Object FullName)
+        [pscustomobject]@{
+            dir     = $dir
+            current = $paths -contains (Join-Path $Apps $CurrentSha)
+            busy    = [bool]($InUse | Where-Object { $used = $_; $paths | Where-Object { $used.StartsWith("$_\", 'OrdinalIgnoreCase') } })
+        }
+    }
+    # The current build goes last, so it stays usable if the move fails.
+    $slot = $slots | Where-Object { -not $_.busy } | Sort-Object current -Stable | Select-Object -First 1
+    $app = Join-Path $Apps $Sha
+    Remove-LocalApp $app
+    # Each reused folder is in use: a new folder costs one firewall question, a failed build costs more.
+    if (-not $slot) { Move-Item -LiteralPath $Source -Destination $app; return $app }
+    Remove-Item -LiteralPath $slot.dir -Recurse -Force -ErrorAction SilentlyContinue
+    # A move into a folder that is left over would nest the app inside it.
+    if (Test-Path -LiteralPath $slot.dir) { throw "a program still holds $($slot.dir)" }
+    Move-Item -LiteralPath $Source -Destination $slot.dir
+    New-Item -ItemType Junction -Path $app -Target $slot.dir | Out-Null
+    return $app
+}
+
 # Write then rename, so the app never reads half a file.
 function Write-LocalJson([string]$Path, $Value) {
     New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
