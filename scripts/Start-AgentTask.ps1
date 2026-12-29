@@ -45,6 +45,9 @@ if ($Release) {
     exit 0
 }
 
+# The task board gives the id as task-<name>; the card file is tasks/<name>.md.
+if ($Card -like 'task-*') { $Card = $Card.Substring(5) }
+
 # In a builder's AIOS (two folders above this checkout), no card means no claim: work starts from a task card.
 $aios = Split-Path (Split-Path (Split-Path $common))
 if ($aios -and (Test-Path -LiteralPath (Join-Path $aios 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $aios 'tasks'))) {
