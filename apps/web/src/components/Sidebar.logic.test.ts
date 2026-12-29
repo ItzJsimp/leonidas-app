@@ -2463,6 +2463,19 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
     });
 
+    it("never drops into the Automations shelf", () => {
+      const shelved: readonly SidebarListItem[] = [
+        { kind: "marker", marker: "pinned-header" },
+        { kind: "marker", marker: "pinned-divider" },
+        { kind: "thread", key: "a1", section: "active" },
+        { kind: "marker", marker: "automations-header" },
+        { kind: "thread", key: "r1", section: "automations" },
+        { kind: "marker", marker: "settled-header" },
+      ];
+      expect(resolveSidebarDropTarget(shelved, "a1", "r1")).toBeNull();
+      expect(resolveSidebarDropTarget(shelved, "r1", "a1")?.activeOrder).toEqual(["r1", "a1"]);
+    });
+
     it.each([
       ["pinned", "p1"],
       ["active", "a2"],

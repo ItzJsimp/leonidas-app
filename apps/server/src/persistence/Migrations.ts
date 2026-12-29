@@ -80,6 +80,7 @@ import Migration0074 from "./Migrations/074_ThreadDeepNotes.ts";
 import Migration0075 from "./Migrations/075_ProjectionProjectsSharedFolder.ts";
 import Migration0076 from "./Migrations/076_ScheduledTaskFailures.ts";
 import Migration0077 from "./Migrations/077_ThreadBlockCopies.ts";
+import Migration0078 from "./Migrations/078_ScheduledTaskThreads.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -163,6 +164,7 @@ export const migrationEntries = [
   [75, "ProjectionProjectsSharedFolder", Migration0075],
   [76, "ScheduledTaskFailures", Migration0076],
   [77, "ThreadBlockCopies", Migration0077],
+  [78, "ScheduledTaskThreads", Migration0078],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

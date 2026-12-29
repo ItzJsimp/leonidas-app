@@ -187,7 +187,12 @@ export function SidebarDragBoundary(props: {
 
 // Shelf headers stay visible and keep their measured height while dragging.
 export function SidebarSectionHeader(props: {
-  marker: "working-header" | "subagents-header" | "snoozed-header" | "settled-header";
+  marker:
+    | "working-header"
+    | "subagents-header"
+    | "automations-header"
+    | "snoozed-header"
+    | "settled-header";
   label: string;
   /** A muted trailing count, shown open or closed. */
   count: number;
@@ -203,9 +208,11 @@ export function SidebarSectionHeader(props: {
       ? "working"
       : props.marker === "subagents-header"
         ? "subagents"
-        : props.marker === "snoozed-header"
-          ? "snoozed"
-          : "settled";
+        : props.marker === "automations-header"
+          ? "automations"
+          : props.marker === "snoozed-header"
+            ? "snoozed"
+            : "settled";
   return (
     <SortableSidebarMarker
       marker={props.marker}

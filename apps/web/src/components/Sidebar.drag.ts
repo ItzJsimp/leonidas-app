@@ -17,6 +17,7 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" &&
   (item.marker === "working-header" ||
     item.marker === "subagents-header" ||
+    item.marker === "automations-header" ||
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
 
@@ -60,7 +61,13 @@ export function createSidebarCollisionDetection(
         if (pointer.y < previousY && pointer.y <= boundary.bottom) boundarySection = "pinned";
         else if (pointer.y > previousY && pointer.y >= boundary.top) boundarySection = "active";
         const nextHeader = (
-          ["working-header", "subagents-header", "snoozed-header", "settled-header"] as const
+          [
+            "working-header",
+            "subagents-header",
+            "automations-header",
+            "snoozed-header",
+            "settled-header",
+          ] as const
         )
           .map((marker) =>
             args.droppableContainers.find((container) => container.id === sidebarMarkerId(marker)),
@@ -125,6 +132,7 @@ export function createSidebarSortingStrategy(input: {
       active: [],
       working: [],
       subagents: [],
+      automations: [],
       snoozed: [],
       settled: [],
     };
@@ -144,7 +152,8 @@ export function createSidebarSortingStrategy(input: {
         item.section === "pinned" ||
         item.section === "active" ||
         item.section === "working" ||
-        item.section === "subagents"
+        item.section === "subagents" ||
+        item.section === "automations"
       )
         cardHeight ??= rects[index]?.height;
       else slimHeight ??= rects[index]?.height;
@@ -197,6 +206,10 @@ export function createSidebarSortingStrategy(input: {
     if (items.some((item) => item.kind === "marker" && item.marker === "subagents-header")) {
       marker("subagents-header");
       projected.push(...groups.subagents);
+    }
+    if (items.some((item) => item.kind === "marker" && item.marker === "automations-header")) {
+      marker("automations-header");
+      projected.push(...groups.automations);
     }
     if (
       groups.snoozed.length > 0 ||

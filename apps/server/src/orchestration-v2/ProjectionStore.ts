@@ -1744,6 +1744,9 @@ export function threadShellFromProjection(
     attachedSubagent: projection.thread.attachedSubagent ?? null,
     role: projection.thread.role ?? null,
     ...(projection.thread.projectChat === true ? { projectChat: true } : {}),
+    ...(projection.thread.scheduledTaskId === undefined
+      ? {}
+      : { scheduledTaskId: projection.thread.scheduledTaskId }),
     replyStyle: projection.thread.replyStyle ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
     limitRecovery: projection.thread.limitRecovery ?? null,
@@ -2072,6 +2075,9 @@ function shellFromState(input: {
     attachedSubagent: input.state.thread.attachedSubagent ?? null,
     role: input.state.thread.role ?? null,
     ...(input.state.thread.projectChat === true ? { projectChat: true } : {}),
+    ...(input.state.thread.scheduledTaskId === undefined
+      ? {}
+      : { scheduledTaskId: input.state.thread.scheduledTaskId }),
     replyStyle: input.state.thread.replyStyle ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,
     limitRecovery: input.state.thread.limitRecovery ?? null,

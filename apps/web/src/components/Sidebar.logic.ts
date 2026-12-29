@@ -131,7 +131,14 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 // status, so its rows only drag out as chat context, never between sidebar
 // sections.
 
-export type SidebarSection = "pinned" | "active" | "working" | "subagents" | "snoozed" | "settled";
+export type SidebarSection =
+  | "pinned"
+  | "active"
+  | "working"
+  | "subagents"
+  | "automations"
+  | "snoozed"
+  | "settled";
 
 export function resolveSidebarThreadSection(input: {
   readonly snoozed: boolean;
@@ -153,6 +160,7 @@ export type SidebarListMarker =
   | "pinned-divider"
   | "working-header"
   | "subagents-header"
+  | "automations-header"
   | "snoozed-header"
   | "settled-header";
 
@@ -185,6 +193,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
     else if (item.marker === "subagents-header") section = "subagents";
+    else if (item.marker === "automations-header") section = "automations";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -208,7 +217,7 @@ export function resolveSidebarDropTarget(
   const moved = items.filter((_, index) => index !== activeIndex);
   moved.splice(overIndex, 0, items[activeIndex]!);
   const section = sectionAtSidebarSlot(moved, overIndex);
-  if (section === "working" || section === "subagents" || section === "snoozed") return null;
+  if (section !== "pinned" && section !== "active" && section !== "settled") return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
   let currentSection: SidebarSection = "pinned";
@@ -219,6 +228,7 @@ export function resolveSidebarDropTarget(
       else if (
         item.marker === "working-header" ||
         item.marker === "subagents-header" ||
+        item.marker === "automations-header" ||
         item.marker === "snoozed-header" ||
         item.marker === "settled-header"
       )

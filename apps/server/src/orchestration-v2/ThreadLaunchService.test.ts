@@ -466,6 +466,9 @@ it.effect.each(
       assert.isDefined(thread);
       assert.equal(result.threadId, thread!.id);
       const projection = yield* threads.getThreadProjection(thread!.id);
+      // Only a chat the task created is an automation chat; one it posts into is not.
+      const shell = yield* threads.getThreadShell(thread!.id);
+      assert.equal(shell?.scheduledTaskId, existing === null ? task.id : undefined);
       const wire = yield* encodeThreadProjection(projection);
       assert.equal(wire.messages[0]?.text, task.prompt);
       assert.equal(wire.messages[0]?.scheduledTaskId, task.id);

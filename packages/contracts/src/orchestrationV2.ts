@@ -464,6 +464,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
   /** The one Project chat of its project: the default chat that opening the project lands in. */
   projectChat: Schema.optional(Schema.Boolean),
+  /** The scheduled task that created this thread. Absent on chats a person or agent started. */
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -2045,6 +2047,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+  /** The scheduled task that created this thread. Absent on chats a person or agent started. */
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
   projectChat: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
@@ -2775,6 +2779,7 @@ export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.create"),
     ...OrchestrationV2CreationFields,
+    scheduledTaskId: Schema.optional(ScheduledTaskId),
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,

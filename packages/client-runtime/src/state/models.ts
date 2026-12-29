@@ -142,6 +142,7 @@ export interface EnvironmentThreadShell {
   readonly attachedSubagent?: OrchestrationV2ThreadShell["attachedSubagent"];
   readonly role?: OrchestrationV2ThreadShell["role"];
   readonly projectChat?: boolean;
+  readonly scheduledTaskId?: OrchestrationV2ThreadShell["scheduledTaskId"];
   readonly replyStyle?: OrchestrationV2ThreadShell["replyStyle"];
   readonly deletedAt: string | null;
   readonly source: OrchestrationV2ThreadShell;
@@ -293,6 +294,7 @@ export function presentThreadShell(
     ...(thread.attachedSubagent === undefined ? {} : { attachedSubagent: thread.attachedSubagent }),
     ...(thread.role === undefined ? {} : { role: thread.role }),
     ...(thread.projectChat === undefined ? {} : { projectChat: thread.projectChat }),
+    ...(thread.scheduledTaskId === undefined ? {} : { scheduledTaskId: thread.scheduledTaskId }),
     ...(thread.replyStyle === undefined ? {} : { replyStyle: thread.replyStyle }),
     deletedAt: nullableIso(thread.deletedAt),
     source: thread,
