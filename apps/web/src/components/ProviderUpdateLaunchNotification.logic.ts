@@ -366,7 +366,7 @@ export interface ProviderUpdateRun {
   >;
 }
 
-function getProviderUpdateRunOutcome(
+export function getProviderUpdateRunOutcome(
   run: ProviderUpdateRun,
 ):
   | { readonly status: "interrupted" | "updated" }

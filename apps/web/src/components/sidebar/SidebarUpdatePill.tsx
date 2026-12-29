@@ -7,6 +7,7 @@ import {
   shouldShowArm64IntelBuildWarning,
 } from "../desktopUpdate.logic";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { UpdateAllPill } from "./UpdateAllPill";
 import { UpdateReadyPill } from "./UpdateReadyPill";
 
 export function SidebarUpdateArchitectureWarning() {
@@ -29,7 +30,10 @@ function SidebarUpdateArchitectureWarningContent() {
   );
 }
 
-/** Desktop only. A small "Update ready" pill under the rail; see UpdateReadyPill. */
+/**
+ * The two update pills under the rail: "Update ready" for this desktop app (UpdateReadyPill),
+ * and "Update all" for other computers and AI tools (UpdateAllPill), in the browser too.
+ */
 export function SidebarUpdatePill({
   className,
   expanded,
@@ -37,5 +41,10 @@ export function SidebarUpdatePill({
   readonly className?: string | undefined;
   readonly expanded?: boolean | undefined;
 } = {}) {
-  return isElectron ? <UpdateReadyPill className={className} expanded={expanded ?? true} /> : null;
+  return (
+    <>
+      {isElectron ? <UpdateReadyPill className={className} expanded={expanded ?? true} /> : null}
+      <UpdateAllPill />
+    </>
+  );
 }
