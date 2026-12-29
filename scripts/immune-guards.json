@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "mail-log-reparse",
+    "signature": "apply.test.ts > handles 100 messages with 3 actions each in under 150 ms: expected N to be below N",
+    "check": "vp test run packages/mail-autopilot/src/apply.test.ts",
+    "created_at": "2026-12-28",
+    "last_triggered": null
+  }
+]

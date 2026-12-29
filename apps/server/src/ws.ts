@@ -6,6 +6,7 @@ import { makeImageRpcHandlers } from "./images/imageRpcHandlers.ts";
 import { makeTradingRpcHandlers } from "./trading/tradingRpcHandlers.ts";
 import { makeSubagentRpcHandlers } from "./subagents/subagentRpcHandlers.ts";
 import { makeAcpRegistryRpcHandlers } from "./provider/acpRegistryRpcHandlers.ts";
+import { makeScribeRpcHandlers } from "./scribe/scribeRpcHandlers.ts";
 import { readTaskBoardProjects } from "./taskBoard/taskBoardProjects.ts";
 import * as DevPreviewService from "./devPreview/DevPreviewService.ts";
 import * as LocalModelsService from "./localModels/LocalModelsService.ts";
@@ -1621,6 +1622,7 @@ export const layerWsRpc = (
         ...(yield* makeTradingRpcHandlers),
         ...(yield* makeSubagentRpcHandlers),
         ...(yield* makeAcpRegistryRpcHandlers),
+        ...(yield* makeScribeRpcHandlers),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -2846,8 +2848,6 @@ export const layerWsRpc = (
         [WS_METHODS.scribeStop]: (input) => scribeEngine.stop(input),
         [WS_METHODS.scribeSetCapture]: (input) => scribeEngine.setCapture(input),
         [WS_METHODS.scribeRetry]: (input) => scribeEngine.retry(input),
-        [WS_METHODS.scribeListFailed]: () => scribeEngine.listFailed,
-        [WS_METHODS.scribeDeleteFailed]: (input) => scribeEngine.deleteFailed(input),
         [WS_METHODS.scribeListRewritePresets]: () => scribeEngine.listRewritePresets,
         [WS_METHODS.scribeRewriteText]: (input) => scribeEngine.rewriteText(input),
         [WS_METHODS.voiceLogMemoryReview]: () => voiceLogMemory.review,

@@ -37,12 +37,13 @@ export interface ActionLogStore {
 }
 
 export class MemoryActionLog implements ActionLogStore {
-  private lines: string[] = [];
+  private entries: ActionLogEntry[] = [];
+  // Parsed once here: `applyActions` reads the log for every draft, so parsing on read is quadratic.
   async append(entry: ActionLogEntry) {
-    this.lines.push(serializeEntry(entry));
+    this.entries.push(...parseLog(serializeEntry(entry)));
   }
   async readAll() {
-    return parseLog(this.lines.join(""));
+    return this.entries.slice();
   }
 }
 

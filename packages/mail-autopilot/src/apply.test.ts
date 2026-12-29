@@ -131,6 +131,14 @@ describe("applyActions", () => {
     }
   });
 
+  it("parses each log line once, not on every read", async () => {
+    const { provider, log, deps } = setup();
+    const m = inboxMsg();
+    provider.seed([m]);
+    await applyActions(deps, m, plan3);
+    assert.strictEqual((await log.readAll())[0], (await log.readAll())[0]);
+  });
+
   it("handles 100 messages with 3 actions each in under 150 ms", async () => {
     // The median of 7 runs, against a limit scaled by this machine's speed: CI measured 216 to
     // 247 ms where the dev PC takes 15 ms. The limit is 150 ms on a machine as fast as the dev PC.
