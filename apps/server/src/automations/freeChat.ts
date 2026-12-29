@@ -30,7 +30,11 @@ const ENGINE_TIMEOUT_MS = 120_000;
 /** Tries each free step in order and returns the first answer. Records every call it makes. */
 export function makeFreeChat(
   steps: ReadonlyArray<FreeStep>,
-  options: { readonly fetch?: typeof fetch; readonly calls?: FreeStep[] } = {},
+  options: {
+    readonly fetch?: typeof fetch;
+    readonly calls?: FreeStep[];
+    readonly timeoutMs?: number;
+  } = {},
 ): FreeChat {
   const fetcher = options.fetch ?? fetch;
   return async (prompt) => {
@@ -40,7 +44,7 @@ export function makeFreeChat(
       try {
         const response = await fetcher(FREE_ENDPOINTS[step.engine], {
           method: "POST",
-          signal: AbortSignal.timeout(ENGINE_TIMEOUT_MS),
+          signal: AbortSignal.timeout(options.timeoutMs ?? ENGINE_TIMEOUT_MS),
           headers: {
             "Content-Type": "application/json",
             ...(step.key ? { Authorization: `Bearer ${step.key}` } : {}),

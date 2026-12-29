@@ -38,6 +38,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { focusLive, focusUpdate, taskBoardCardCreate } from "~/state/taskBoard";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "../../lib/observeResize";
+import { isSubmitEnter } from "../../lib/submitKey";
 import { failureText } from "../taskBoard/useTaskActions.logic";
 import { useActiveAiosWorkspace } from "../workspace/useActiveAiosWorkspace";
 import { Button } from "../ui/button";
@@ -468,7 +469,7 @@ export default function FocusWidget(props: {
                     onChange={(event) => setEditing({ id: row.id, text: event.target.value })}
                     onBlur={() => void saveEdit(row)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
+                      if (isSubmitEnter(event)) {
                         event.preventDefault();
                         void saveEdit(row);
                       } else if (event.key === "Escape") setEditing(null);
@@ -776,7 +777,7 @@ export default function FocusWidget(props: {
                 void stagedFiles(files);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (isSubmitEnter(event)) {
                   event.preventDefault();
                   void add();
                 } else if (event.key === "Escape" && hideAfterAddRef.current) {

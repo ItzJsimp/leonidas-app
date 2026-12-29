@@ -25,6 +25,7 @@ import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   clearProjectFileQueryData,
   confirmProjectFileQueryData,
+  dropConfirmedFileAfterRead,
   getOptimisticProjectFileQueryData,
   getProjectFileDraftBase,
   getProjectFileRename,
@@ -226,6 +227,30 @@ describe("project files queries", () => {
     confirmProjectFileQueryData(...file, "longer draft");
     setProjectFileSaveFailed(...file, true);
     expect(status()).toBe("saved");
+  });
+
+  it("shows a later disk change after the read that follows a save failed", () => {
+    vi.stubGlobal("window", {});
+    const file = [environmentId, "/repo", "convex.json"] as const;
+    const closeEditor = appAtomRegistry.mount(optimisticFile);
+    const text = () => getOptimisticProjectFileQueryData(...file)?.contents;
+    const read = AsyncResult.success<ProjectReadFileResult>({
+      relativePath: "convex.json",
+      contents: "newer",
+      byteLength: 5,
+      truncated: false,
+    });
+    setProjectFileQueryData(...file, "draft");
+    dropConfirmedFileAfterRead(optimisticFile, read);
+    expect(text()).toBe("draft");
+
+    confirmProjectFileQueryData(...file, "draft");
+    dropConfirmedFileAfterRead(optimisticFile, AsyncResult.fail(new Error("offline")));
+    dropConfirmedFileAfterRead(optimisticFile, AsyncResult.waiting(read));
+    expect(text()).toBe("draft");
+    dropConfirmedFileAfterRead(optimisticFile, read);
+    expect(text()).toBeUndefined();
+    closeEditor();
   });
 
   it("asks before the window closes only while text is unsaved", () => {

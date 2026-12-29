@@ -133,6 +133,35 @@ effectIt.layer(NodeServices.layer)("readClaudeResetCredits", (it) => {
       expect([darwin, limited]).toEqual([undefined, undefined]);
     }),
   );
+
+  it.effect("leaves the usage endpoint alone after a 429", () =>
+    Effect.gen(function* () {
+      const { configDir } = yield* writeLogin;
+      let calls = 0;
+      const limited = HttpClient.make((request) => {
+        calls += 1;
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response("{}", { status: 429, headers: { "retry-after": "120" } }),
+          ),
+        );
+      });
+      const run = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+        read.pipe(
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(HttpClient.HttpClient, limited),
+        );
+      yield* run(ClaudeResetCredits.readClaudeResetCredits(configDir, "2.1.0"));
+      yield* run(ClaudeResetCredits.readClaudeResetCredits(configDir, "2.1.0"));
+      // Both reads ask the same endpoint, so one 429 holds both.
+      yield* run(ClaudeResetCredits.readClaudeOauthUsage(configDir, "2.1.0"));
+      expect(calls).toBe(1);
+      yield* TestClock.adjust("121 seconds");
+      yield* run(ClaudeResetCredits.readClaudeResetCredits(configDir, "2.1.0"));
+      expect(calls).toBe(2);
+    }),
+  );
 });
 
 const ClaimBody = Schema.fromJsonString(

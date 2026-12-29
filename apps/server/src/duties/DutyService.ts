@@ -12,7 +12,7 @@ import {
   type DutiesDryRunResult,
   type DutiesStatusResult,
   type FeedEventDraft,
-  type ProjectId,
+  type Project,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -31,6 +31,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -94,6 +95,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const projectService = yield* ProjectService.ProjectService;
   const taskBoard = yield* TaskBoardService;
+  const git = yield* GitWorkflowService.GitWorkflowService;
   const launch = yield* ThreadLaunch.ThreadLaunchService;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -113,8 +115,10 @@ const make = Effect.gen(function* () {
     return { list, snapshot: yield* taskBoard.workspace(list) };
   });
   const aiosRoot = projects.pipe(Effect.flatMap((list) => taskBoard.aiosRoot(list)));
-  const projectOf = (list: ReadonlyArray<{ id: ProjectId; slug?: string }>, taskProject: string) =>
-    list.find((project) => project.id === taskProject || project.slug === taskProject);
+  const projectOf = (
+    list: ReadonlyArray<Project & { readonly slug?: string }>,
+    taskProject: string,
+  ) => list.find((project) => project.id === taskProject || project.slug === taskProject);
 
   const cards = board.pipe(
     Effect.map(({ snapshot }) => {
@@ -244,7 +248,11 @@ const make = Effect.gen(function* () {
         modelSelection: model,
         runtimeMode: "auto",
         interactionMode: "default",
-        workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+        workspaceStrategy: {
+          type: "worktree",
+          baseRef: yield* git.defaultBaseRef(project.workspaceRoot),
+          startFromOrigin: true,
+        },
         createdBy: "agent",
         creationSource: "mcp",
         initialMessage: {

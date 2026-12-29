@@ -3,8 +3,8 @@
  * A small iCalendar (ICS) reader. It reads VEVENT blocks and expands the repeat rules a person
  * sets in Google, Outlook and Apple calendars.
  *
- * shortcut: no RDATE, no BYMONTHDAY other than the start day, no VTIMEZONE parsing (zones come from
- * the IANA name or a Windows name table).
+ * shortcut: no RDATE, and a yearly rule stays in its start month. A zone comes from the IANA name,
+ * then a Windows name table, then the VTIMEZONE block in the file.
  * Upgrade when a real calendar shows a wrong time.
  */
 
@@ -31,7 +31,17 @@ interface Prop {
 type Zone =
   | { readonly kind: "utc" }
   | { readonly kind: "local" }
-  | { readonly kind: "iana"; readonly tz: string };
+  | { readonly kind: "iana"; readonly tz: string }
+  | { readonly kind: "file"; readonly offsets: readonly ZoneOffset[] };
+
+/** One STANDARD or DAYLIGHT part of a VTIMEZONE block. */
+interface ZoneOffset {
+  readonly start: number;
+  readonly rule: Rule | null;
+  readonly offset: number;
+}
+
+type FileZones = ReadonlyMap<string, readonly ZoneOffset[]>;
 
 /** `wall` is a calendar time held as if it were UTC, so day maths has no DST gaps. */
 interface DtValue {
@@ -159,9 +169,35 @@ function offsetMs(tz: string, utcMs: number): number {
   return shown - Math.floor(utcMs / 1000) * 1000;
 }
 
+/** The offset of the part that began last before `wall`. Before the first change, the first part. */
+function fileOffsetMs(offsets: readonly ZoneOffset[], wall: number): number {
+  let latest = -Infinity;
+  let offset = offsets[0]?.offset ?? 0;
+  const year = new Date(wall).getUTCFullYear();
+  for (const part of offsets) {
+    const base = new Date(part.start);
+    const month = base.getUTCMonth();
+    const until = part.rule?.until?.wall ?? Infinity;
+    const begins = part.rule
+      ? [year - 1, year].flatMap((y) =>
+          monthDays(part.rule!, y, month, base.getUTCDate()).map(
+            (day) => Date.UTC(y, month, day) + timeOfDay(part.start),
+          ),
+        )
+      : [part.start];
+    for (const begin of begins) {
+      if (begin < part.start || begin > until || begin > wall || begin <= latest) continue;
+      latest = begin;
+      offset = part.offset;
+    }
+  }
+  return offset;
+}
+
 /** Turns a calendar time in a zone into a real instant. Two passes settle the DST edge. */
 function toEpoch(wall: number, zone: Zone): number {
   if (zone.kind === "utc") return wall;
+  if (zone.kind === "file") return wall - fileOffsetMs(zone.offsets, wall);
   if (zone.kind === "local") {
     const d = new Date(wall);
     return new Date(
@@ -177,7 +213,7 @@ function toEpoch(wall: number, zone: Zone): number {
   return wall - offsetMs(zone.tz, first);
 }
 
-function parseDt(prop: Prop): DtValue | null {
+function parseDt(prop: Prop, zones?: FileZones): DtValue | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(prop.value.trim());
   if (!m) return null;
   const wall = Date.UTC(
@@ -192,7 +228,45 @@ function parseDt(prop: Prop): DtValue | null {
   if (m[7]) return { wall, zone: { kind: "utc" }, allDay: false };
   const tzid = prop.params.TZID;
   const tz = tzid === undefined ? undefined : isIana(tzid) ? tzid : WINDOWS_ZONES[tzid];
-  return { wall, zone: tz ? { kind: "iana", tz } : { kind: "local" }, allDay: false };
+  const offsets = tzid === undefined ? undefined : zones?.get(tzid);
+  const zone: Zone = tz
+    ? { kind: "iana", tz }
+    : offsets
+      ? { kind: "file", offsets }
+      : { kind: "local" };
+  return { wall, zone, allDay: false };
+}
+
+/** The zones a file defines for itself, by TZID. */
+function readFileZones(lines: readonly string[]): FileZones {
+  const zones = new Map<string, ZoneOffset[]>();
+  let tzid: string | null = null;
+  let part: Prop[] | null = null;
+  for (const line of lines) {
+    const prop = parseLine(line);
+    if (!prop) continue;
+    const value = prop.value.toUpperCase();
+    if (prop.name === "BEGIN" && value === "VTIMEZONE") tzid = "";
+    else if (prop.name === "END" && value === "VTIMEZONE") tzid = null;
+    else if (tzid === null) continue;
+    else if (prop.name === "TZID") tzid = prop.value;
+    else if (prop.name === "BEGIN") part = [];
+    else if (prop.name === "END" && part) {
+      const find = (name: string) => part!.find((p) => p.name === name)?.value;
+      const start = parseDt({ name: "DTSTART", params: {}, value: find("DTSTART") ?? "" });
+      const to = /^([+-])(\d{2})(\d{2})(\d{2})?$/.exec(find("TZOFFSETTO")?.trim() ?? "");
+      const rrule = find("RRULE");
+      if (start && to) {
+        const seconds = Number(to[2]) * 3600 + Number(to[3]) * 60 + Number(to[4] ?? 0);
+        const offset = (to[1] === "-" ? -1000 : 1000) * seconds;
+        const parts = zones.get(tzid) ?? [];
+        parts.push({ start: start.wall, rule: rrule ? parseRule(rrule) : null, offset });
+        zones.set(tzid, parts);
+      }
+      part = null;
+    } else part?.push(prop);
+  }
+  return zones;
 }
 
 // ---- repeat rules ---------------------------------------------------------
@@ -203,6 +277,10 @@ interface Rule {
   readonly count: number | null;
   readonly until: DtValue | null;
   readonly byDay: readonly RuleDay[];
+  /** Days of the month: 15, or -1 for the last. */
+  readonly byMonthDay: readonly number[];
+  /** The first day of a week, which decides the weeks an every-2-weeks rule skips. Monday = 0. */
+  readonly weekStart: number;
   /** Picks from the days BYDAY gives in a month: 2 is the second, -1 the last. */
   readonly setPos: readonly number[];
 }
@@ -246,10 +324,17 @@ function parseRule(value: string): Rule | null {
     count: kv.COUNT ? Number(kv.COUNT) || null : null,
     until: kv.UNTIL ? parseDt({ name: "UNTIL", params: {}, value: kv.UNTIL }) : null,
     // A yearly BYDAY counts inside a month only when the rule names the month.
-    byDay: kv.BYMONTHDAY || (freq === "YEARLY" && !kv.BYMONTH) ? [] : byDay,
+    byDay: freq === "YEARLY" && !kv.BYMONTH ? [] : byDay,
+    byMonthDay: (kv.BYMONTHDAY ?? "").split(",").map(Number).filter(Boolean),
+    weekStart: DAY_INDEX[kv.WKST?.trim().toUpperCase() ?? ""] ?? 0,
     setPos: (kv.BYSETPOS ?? "").split(",").map(Number).filter(Boolean),
   };
 }
+
+const timeOfDay = (wall: number): number => wall - Math.floor(wall / DAY) * DAY;
+
+/** Monday = 0 ... Sunday = 6. */
+const weekday = (wall: number): number => (new Date(wall).getUTCDay() + 6) % 7;
 
 const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -257,14 +342,18 @@ const daysInMonth = (year: number, month: number): number =>
 /** The days of one month a monthly or yearly rule lands on, in order. */
 function monthDays(rule: Rule, year: number, month: number, startDay: number): number[] {
   const last = daysInMonth(year, month);
-  if (rule.byDay.length === 0) return startDay <= last ? [startDay] : [];
-  const firstDow = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-  const days = new Set<number>();
+  const monthDay = new Set(rule.byMonthDay.map((d) => (d < 0 ? last + 1 + d : d)));
+  if (rule.byDay.length === 0 && monthDay.size === 0) return startDay <= last ? [startDay] : [];
+  const firstDow = weekday(Date.UTC(year, month, 1));
+  const days = new Set<number>(
+    rule.byDay.length === 0 ? [...monthDay].filter((d) => d >= 1 && d <= last) : [],
+  );
   for (const { day, nth } of rule.byDay) {
     const all: number[] = [];
     for (let d = 1 + ((day - firstDow + 7) % 7); d <= last; d += 7) all.push(d);
     for (const d of nth === null ? all : all.slice(nth > 0 ? nth - 1 : nth).slice(0, 1))
-      days.add(d);
+      // With both parts, a day must match both: Friday the 13th.
+      if (monthDay.size === 0 || monthDay.has(d)) days.add(d);
   }
   const sorted = [...days].sort((a, b) => a - b);
   if (rule.setPos.length === 0) return sorted;
@@ -275,16 +364,20 @@ function monthDays(rule: Rule, year: number, month: number, startDay: number): n
 
 /** Calendar times (wall clock, as UTC numbers) of every repeat, in order. */
 function* occurrences(rule: Rule, start: number): Generator<number> {
-  const timeOfDay = start - Math.floor(start / DAY) * DAY;
+  const time = timeOfDay(start);
+  const dow = weekday(start);
   const base = new Date(start);
   for (let step = 0; step < MAX_STEPS; step++) {
     if (rule.freq === "DAILY") {
-      yield start + step * rule.interval * DAY;
+      const wall = start + step * rule.interval * DAY;
+      if (rule.byDay.length === 0 || rule.byDay.some(({ day }) => day === weekday(wall)))
+        yield wall;
     } else if (rule.freq === "WEEKLY") {
-      const dow = (base.getUTCDay() + 6) % 7;
-      const weekStart = Math.floor(start / DAY) * DAY - dow * DAY + step * rule.interval * 7 * DAY;
-      for (const { day } of rule.byDay.length > 0 ? rule.byDay : [{ day: dow }]) {
-        const wall = weekStart + day * DAY + timeOfDay;
+      const inWeek = (day: number) => (day - rule.weekStart + 7) % 7;
+      const weekStart = start - time - inWeek(dow) * DAY + step * rule.interval * 7 * DAY;
+      const days = rule.byDay.length > 0 ? rule.byDay.map(({ day }) => inWeek(day)) : [inWeek(dow)];
+      for (const day of days.toSorted((a, b) => a - b)) {
+        const wall = weekStart + day * DAY + time;
         if (wall >= start) yield wall;
       }
     } else {
@@ -294,7 +387,7 @@ function* occurrences(rule: Rule, start: number): Generator<number> {
         Math.floor(index / 12) +
         (rule.freq === "YEARLY" ? step * rule.interval : 0);
       for (const day of monthDays(rule, year, index % 12, base.getUTCDate())) {
-        const wall = Date.UTC(year, index % 12, day) + timeOfDay;
+        const wall = Date.UTC(year, index % 12, day) + time;
         if (wall >= start) yield wall;
       }
     }
@@ -338,13 +431,13 @@ interface RawEvent {
   readonly cancelled: boolean;
 }
 
-function readEvent(props: readonly Prop[]): RawEvent | null {
+function readEvent(props: readonly Prop[], zones: FileZones): RawEvent | null {
   const find = (name: string) => props.find((p) => p.name === name);
   const dtstart = find("DTSTART");
-  const start = dtstart ? parseDt(dtstart) : null;
+  const start = dtstart ? parseDt(dtstart, zones) : null;
   if (!start) return null;
   const dtend = find("DTEND");
-  const end = dtend ? parseDt(dtend) : null;
+  const end = dtend ? parseDt(dtend, zones) : null;
   const duration = find("DURATION");
   const length = end
     ? end.wall - start.wall
@@ -352,12 +445,12 @@ function readEvent(props: readonly Prop[]): RawEvent | null {
   const exdates = new Set<number>();
   for (const prop of props.filter((p) => p.name === "EXDATE")) {
     for (const v of prop.value.split(",")) {
-      const dt = parseDt({ ...prop, value: v });
+      const dt = parseDt({ ...prop, value: v }, zones);
       if (dt) exdates.add(toEpoch(dt.wall, dt.zone));
     }
   }
   const rid = find("RECURRENCE-ID");
-  const ridValue = rid ? parseDt(rid) : null;
+  const ridValue = rid ? parseDt(rid, zones) : null;
   const rrule = find("RRULE");
   const location = find("LOCATION")?.value;
   const description = find("DESCRIPTION")?.value;
@@ -389,11 +482,13 @@ export const countIcsEvents = (text: string): number =>
 export function expandIcs(text: string, from: number, to: number): IcsEvent[] {
   const raw: RawEvent[] = [];
   let current: Prop[] | null = null;
-  for (const line of unfold(text)) {
+  const lines = unfold(text);
+  const zones = readFileZones(lines);
+  for (const line of lines) {
     const upper = line.toUpperCase();
     if (upper === "BEGIN:VEVENT") current = [];
     else if (upper === "END:VEVENT") {
-      const event = current ? readEvent(current) : null;
+      const event = current ? readEvent(current, zones) : null;
       if (event) raw.push(event);
       current = null;
     } else if (current) {

@@ -30,6 +30,23 @@ function layer(input: {
   );
 }
 
+const layerRealGit = GitWorkflowService.layer.pipe(
+  Layer.provide(
+    Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
+      resolve: () => Effect.succeed({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle),
+    }),
+  ),
+  Layer.provide(Layer.mock(GitManager.GitManager)({})),
+  Layer.provideMerge(GitVcsDriver.layer),
+  Layer.provideMerge(VcsProcess.layer),
+  Layer.provideMerge(
+    ServerConfig.layerTest(process.cwd(), { prefix: "t3-ref-named-" }).pipe(
+      Layer.provide(NodeServices.layer),
+    ),
+  ),
+  Layer.provideMerge(NodeServices.layer),
+);
+
 it.layer(NodeServices.layer)("GitWorkflowService", (it) => {
   it.effect("reports a non-Git VCS repository as not a Git repository", () =>
     Effect.gen(function* () {
@@ -226,6 +243,34 @@ it.layer(NodeServices.layer)("GitWorkflowService", (it) => {
     );
   });
 
+  it.effect("picks the base branch a project really has", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const workflow = yield* GitWorkflowService.GitWorkflowService;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const repo = Effect.fnUntraced(function* (branch: string, extra: ReadonlyArray<string[]>) {
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-base-ref-" });
+        for (const args of [
+          ["init", "-b", branch],
+          ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+          ...extra,
+        ]) {
+          yield* driver.execute({ operation: "test.setupRepo", cwd, args });
+        }
+        return yield* workflow.defaultBaseRef(cwd);
+      });
+      const originHead = [
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/develop",
+      ];
+      assert.equal(yield* repo("main", [originHead]), "develop");
+      assert.equal(yield* repo("main", []), "main");
+      assert.equal(yield* repo("master", []), "HEAD");
+      assert.equal(yield* workflow.defaultBaseRef("/no-such-folder"), "main");
+    }).pipe(Effect.scoped, Effect.provide(layerRealGit)),
+  );
+
   it.effect("finds a name among the refs of every namespace", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -246,26 +291,6 @@ it.layer(NodeServices.layer)("GitWorkflowService", (it) => {
         (refName) => workflow.hasRefNamed({ cwd, refName }),
       );
       assert.deepEqual(found, [true, true, true, true, false, false]);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        GitWorkflowService.layer.pipe(
-          Layer.provide(
-            Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
-              resolve: () => Effect.succeed({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle),
-            }),
-          ),
-          Layer.provide(Layer.mock(GitManager.GitManager)({})),
-          Layer.provideMerge(GitVcsDriver.layer),
-          Layer.provideMerge(VcsProcess.layer),
-          Layer.provideMerge(
-            ServerConfig.layerTest(process.cwd(), { prefix: "t3-ref-named-" }).pipe(
-              Layer.provide(NodeServices.layer),
-            ),
-          ),
-          Layer.provideMerge(NodeServices.layer),
-        ),
-      ),
-    ),
+    }).pipe(Effect.scoped, Effect.provide(layerRealGit)),
   );
 });

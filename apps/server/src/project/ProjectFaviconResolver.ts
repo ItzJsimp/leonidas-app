@@ -1,4 +1,5 @@
 import * as Cache from "effect/Cache";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -100,6 +101,8 @@ export class ProjectFaviconResolutionError extends Schema.TaggedError<ProjectFav
 }
 
 const isWorkspaceRootNotExistsError = Schema.is(WorkspacePaths.WorkspaceRootNotExistsError);
+
+const isResolutionError = Schema.is(ProjectFaviconResolutionError);
 
 export const isMissingWorkspaceRoot = (error: ProjectFaviconResolutionError): boolean =>
   error.operation === "normalize-workspace" && isWorkspaceRootNotExistsError(error.cause);
@@ -309,7 +312,13 @@ export const make = Effect.gen(function* () {
       timeToLive: Exit.match({
         onSuccess: (value: string | null) =>
           value === null ? FAVICON_NEGATIVE_CACHE_TTL : FAVICON_POSITIVE_CACHE_TTL,
-        onFailure: () => Duration.zero,
+        // A missing folder stays missing for a while. Any other failure is tried again at once.
+        onFailure: (cause) => {
+          const error = Cause.squash(cause);
+          return isResolutionError(error) && isMissingWorkspaceRoot(error)
+            ? FAVICON_NEGATIVE_CACHE_TTL
+            : Duration.zero;
+        },
       }),
     },
   );

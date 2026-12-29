@@ -32,6 +32,7 @@ import {
   togglePendingUserInputOptionSelection,
 } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
+import { isSubmitEnter } from "~/lib/submitKey";
 import { cn } from "~/lib/utils";
 import { PendingOptionRow } from "./PendingOptionRow";
 import { Tip } from "~/components/twoState/Tip";
@@ -1052,7 +1053,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 }
                 return;
               }
-              if (event.key === "Enter" && !event.shiftKey) {
+              if (isSubmitEnter(event)) {
                 event.preventDefault();
                 if (isNoteMode) {
                   handleSubmitAll();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { FreeStep } from "../automations/freeChat.ts";
 import { answerWords, wordsPrompt } from "./wordsAnswer.ts";
@@ -48,6 +48,28 @@ describe("answerWords", () => {
     });
     expect(result.status).toBe("not-set-up");
     expect(chats).toBe(0);
+  });
+
+  it("waits 30 seconds at most per model for a word the reader opened", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const waits = async (kind: "scan" | "explain") => {
+      timeout.mockClear();
+      await answerWords(
+        { ...input, kind, term: "vector store" },
+        {
+          onlineSteps: [],
+          fetch: async (url) =>
+            String(url).endsWith("/models")
+              ? new Response(JSON.stringify({ data: [{ id: "gemma" }] }))
+              : reply(),
+        },
+      );
+      return timeout.mock.calls.at(-1)?.[0];
+    };
+    expect(await waits("explain")).toBe(30_000);
+    // Nobody waits for a scan, and a cold local model can be slow.
+    expect(await waits("scan")).toBe(120_000);
+    timeout.mockRestore();
   });
 
   it("puts the term in explain and more prompts, and the reply in every prompt", () => {

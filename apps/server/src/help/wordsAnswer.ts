@@ -43,6 +43,9 @@ export function wordsPrompt(input: WordsAskInput): string {
   ].join("\n");
 }
 
+/** A reader waits for this answer, so a slow model gives way to the next one. */
+const READER_TIMEOUT_MS = 30_000;
+
 /**
  * A local model goes first, then the free online steps. `makeFreeChat` refuses any paid step.
  * A scan runs on its own for each new reply, so it never leaves this PC.
@@ -62,6 +65,7 @@ export async function answerWords(
   if (steps.length === 0) return { status: "not-set-up", answer: null };
   const reply = await makeFreeChat(steps, {
     fetch: fetcher,
+    ...(input.kind === "scan" ? {} : { timeoutMs: READER_TIMEOUT_MS }),
     ...(options.calls ? { calls: options.calls } : {}),
   })(wordsPrompt(input));
   return reply

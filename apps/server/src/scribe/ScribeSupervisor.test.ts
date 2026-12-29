@@ -4,6 +4,7 @@ import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
@@ -16,7 +17,7 @@ interface FakeChild {
 }
 
 /** A spawner whose children run until the test ends them, and that records kills. */
-const fakeSpawner = (children: FakeChild[]) =>
+const fakeSpawner = (children: FakeChild[], stderr: Stream.Stream<Uint8Array> = Stream.empty) =>
   ChildProcessSpawner.make(() =>
     Effect.gen(function* () {
       const child: FakeChild = {
@@ -37,7 +38,7 @@ const fakeSpawner = (children: FakeChild[]) =>
         unref: Effect.succeed(Effect.void),
         stdin: Sink.drain,
         stdout: Stream.empty,
-        stderr: Stream.empty,
+        stderr,
         all: Stream.empty,
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,
@@ -109,6 +110,40 @@ it.live("backs off after repeated fast crashes", () =>
     yield* Effect.sleep("300 millis");
     expect(children).toHaveLength(3);
     expect((yield* supervisor.current).status).toBe("crashed");
+  }).pipe(Effect.scoped),
+);
+
+it.live("logs the end of the crash output and the exit code", () =>
+  Effect.gen(function* () {
+    const children: FakeChild[] = [];
+    const logged: unknown[] = [];
+    const logger = Logger.make(({ message }) => {
+      logged.push(message);
+    });
+    const text = `${"old line\n".repeat(1000)}panicked at audio.rs`;
+    yield* ScribeSupervisor.makeWith({ bin: "engine.exe", restartDelay: "10 seconds" }).pipe(
+      Effect.provide(
+        Layer.merge(
+          Layer.succeed(
+            ChildProcessSpawner.ChildProcessSpawner,
+            fakeSpawner(children, Stream.make(new TextEncoder().encode(text))),
+          ),
+          Logger.layer([logger], { mergeWithExisting: false }),
+        ),
+      ),
+    );
+    yield* waitFor(
+      Effect.sync(() => children.length),
+      (n) => n === 1,
+    );
+    yield* Deferred.succeed(children[0]!.exit, ChildProcessSpawner.ExitCode(101));
+    const line = yield* waitFor(
+      Effect.sync(() => JSON.stringify(logged)),
+      (value) => value.includes("Scribe engine exited"),
+    );
+    expect(line).toContain("panicked at audio.rs");
+    expect(line).toContain("101");
+    expect(line.length).toBeLessThan(3000);
   }).pipe(Effect.scoped),
 );
 

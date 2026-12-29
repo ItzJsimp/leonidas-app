@@ -4,7 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 
 import {
   installGameModeScripts,
@@ -169,6 +169,39 @@ describe("Game Mode runner", () => {
     const after = await runner.act("vddOff");
     expect(seen).toEqual(["Status", "VddOff"]);
     expect(after.virtualDisplay).toBe("off");
+  });
+
+  it.skipIf(!WINDOWS)("never shows a read from before an action", async () => {
+    const off = LINE.replace(/"mode":"\w+"/, '"mode":"off"');
+    let state = LINE;
+    let finishRead = () => {};
+    let slow = true;
+    const runner = makeGameModeRunner(async (action) => {
+      const seen = state;
+      if (action === "Status" && slow) {
+        slow = false;
+        await new Promise<void>((resolve) => (finishRead = resolve));
+      }
+      if (action === "Off") state = off;
+      return action === "Off" ? off : seen;
+    }, 60_000);
+    const early = runner.status();
+    await vi.waitFor(() => expect(slow).toBe(false));
+    await runner.act("off");
+    finishRead();
+    expect((await early).mode).toBe("off");
+    expect((await runner.status()).mode).toBe("off");
+  });
+
+  it.skipIf(!WINDOWS)("reads again after an action, since the watcher reacts later", async () => {
+    let active = false;
+    const runner = makeGameModeRunner(
+      async () => LINE.replace(/}\s*$/, `,"active":${active}}`),
+      60_000,
+    );
+    await runner.act("on");
+    active = true;
+    expect((await runner.status()).active).toBe(true);
   });
 
   it.skipIf(!WINDOWS)("reports a script failure as error and does not hold it", async () => {

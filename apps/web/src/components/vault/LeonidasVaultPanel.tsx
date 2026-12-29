@@ -157,10 +157,13 @@ export function LeonidasVaultPanel({
 
   return (
     <div
-      className={cn("flex h-full w-full bg-background text-foreground overflow-hidden", className)}
+      className={cn(
+        "flex h-full w-full bg-background text-foreground overflow-hidden max-sm:flex-col",
+        className,
+      )}
     >
       {/* Left Sidebar: Notes Navigator & Tags */}
-      <div className="w-64 shrink-0 flex flex-col border-r border-border bg-sidebar">
+      <div className="w-64 shrink-0 flex flex-col border-r border-border bg-sidebar max-sm:h-2/5 max-sm:w-full max-sm:border-r-0 max-sm:border-b">
         {/* Header */}
         <div className="p-3 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -348,7 +351,7 @@ export function LeonidasVaultPanel({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Editor Pane (visible in editor or split mode) */}
         {(viewMode === "editor" || viewMode === "split") &&
           (activeNote ? (
@@ -392,7 +395,7 @@ export function LeonidasVaultPanel({
               </div>
 
               {/* Note Tags & Links metadata bar */}
-              <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="px-4 py-2 bg-muted/20 border-b border-border flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <div className="flex items-center gap-1">
                   <Tag className="w-3 h-3 text-primary" />
                   <span>Tags:</span>
@@ -409,7 +412,7 @@ export function LeonidasVaultPanel({
 
                 <div className="w-[1px] h-3 bg-border" />
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <LinkIcon className="w-3 h-3 text-primary" />
                   <span>Links to other notes ({activeNote.outgoingLinks.length}):</span>
                   {activeNote.outgoingLinks.map((target) => (
@@ -489,7 +492,12 @@ export function LeonidasVaultPanel({
 
         {/* 3D Knowledge Graph (visible in graph or split mode) */}
         {(viewMode === "graph" || viewMode === "split") && (
-          <div className="flex-1 relative h-full">
+          <div
+            className={cn(
+              "flex-1 relative h-full",
+              viewMode === "split" && activeNote && "max-sm:hidden",
+            )}
+          >
             <LeonidasKnowledgeGraph3D
               graphData={graphData}
               selectedNodeId={activeNote?.id ?? null}
