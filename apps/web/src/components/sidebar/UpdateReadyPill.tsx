@@ -22,7 +22,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuItem } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
-const PILL_CLASS =
+export const PILL_CLASS =
   "inline-flex h-7 items-center gap-2 rounded-full border border-sidebar-border bg-sidebar-control-surface text-xs text-sidebar-foreground outline-hidden ring-ring transition-colors hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset";
 
 /** "Added a red helmet" becomes a bold verb and the rest, so a list scans by type. */
