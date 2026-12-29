@@ -20,8 +20,3 @@ export const workspacePictureSet = createEnvironmentRpcCommand(connectionAtomRun
   label: "environment-data:aios-workspace-pictures:set",
   tag: WS_METHODS.aiosWorkspacePictureSet,
 });
-
-export const workspacePictureRemove = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:aios-workspace-pictures:remove",
-  tag: WS_METHODS.aiosWorkspacePictureRemove,
-});

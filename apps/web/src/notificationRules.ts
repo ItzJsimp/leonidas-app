@@ -31,8 +31,6 @@ type RuleEvent = Pick<FeedEvent, "type" | "level" | "actor">;
 /** Event types that are retired and permanently disabled across Inbox, badges, and Rules. */
 const RETIRED_TYPES = new Set<string>(["agent.needs_input"]);
 
-export const isRetiredNotificationType = (type: string): boolean => RETIRED_TYPES.has(type);
-
 /**
  * Questions and failures pop up. Info stays in Notifications, except finished chats and cards.
  * Task work logs and delegated sub-agent completions stay quiet in Inbox.

@@ -23,6 +23,3 @@ export const useSubagentAttachStore = create<SubagentAttachState>()(
     { name: "leonidas:subagent-attach:v1" },
   ),
 );
-
-export const selectAttachedSubagent = (targetKey: string) => (state: SubagentAttachState) =>
-  state.attachedByTarget[targetKey] ?? null;

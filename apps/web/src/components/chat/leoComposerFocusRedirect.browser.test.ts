@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { shouldTypeToFocusComposer } from "./composerFocusRedirect";
+import { shouldTypeToFocusComposer } from "./leoComposerFocusRedirect";
 
 // composedPath() is only populated while the event is dispatching, so decide
 // inside a window capture listener the way the chat view does.

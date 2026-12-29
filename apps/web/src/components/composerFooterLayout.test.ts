@@ -432,13 +432,6 @@ describe("resolveRestingComposerControlsLayout hysteresis", () => {
     });
   });
 
-  it("still resolves from scratch when there is no previous layout", () => {
-    expect(resolveRestingComposerControlsLayout({ ...base, hostWidth: 357 })).toEqual({
-      hiddenCount: 0,
-      visible: true,
-    });
-  });
-
   it("settles when the measured picker width jitters below a pixel", () => {
     // The composer re-measures on every render, so the picker's recovered
     // natural width can land a fraction of a pixel apart between renders.

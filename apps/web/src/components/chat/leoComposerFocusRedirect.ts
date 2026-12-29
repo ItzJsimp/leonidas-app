@@ -14,6 +14,8 @@ const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
   "button",
   "a[href]",
   "summary",
+  // The device screen and the image mask take the keys themselves.
+  '[role="application"]',
   '[role="button"]',
   '[role="checkbox"]',
   '[role="menuitem"]',

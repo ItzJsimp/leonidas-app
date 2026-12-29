@@ -32,10 +32,6 @@ vi.mock("~/hooks/useLocalStorage", async () => {
 vi.mock("./useTwoStateData", () => ({
   useTwoStateCounts: () => ({ needsYou: 3, running: 0, today: null }),
 }));
-vi.mock("./useLiveArea", async () => {
-  const { IDLE } = await vi.importActual<typeof import("./useLiveArea")>("./useLiveArea");
-  return { IDLE, useLiveArea: () => IDLE };
-});
 vi.mock("./ChatPane", () => ({ ChatPane: () => <section aria-label="Chat" /> }));
 vi.mock("./CommandCenterForward", () => ({ CommandCenterForward: () => <div /> }));
 vi.mock("./SlotOutlet", () => ({ HomeCardsOutlet: () => null }));
