@@ -1,8 +1,10 @@
-import type {
-  EnvironmentId,
-  ExecutionEnvironmentCapabilities,
-  ServerSettings,
-  ServerSettingsPatch,
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type EnvironmentId,
+  type ExecutionEnvironmentCapabilities,
+  type ModelSelection,
+  type ServerSettings,
+  type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { isModelSelectionProviderEnabled } from "@t3tools/shared/serverSettings";
 import * as Equal from "effect/Equal";
@@ -84,6 +86,53 @@ export function pickSharedServerSettings(
     capabilities,
     settings,
   );
+}
+
+/**
+ * What a computer the user just added takes from their own, on top of the shared keys.
+ * `defaultRuntimeMode` stays out: it sets what agents may do without asking.
+ */
+const NEW_COMPUTER_SETTING_KEYS = [
+  ...SHARED_SERVER_SETTING_KEYS,
+  "defaultModelSelection",
+  "defaultThreadEnvMode",
+  "projectChatEnabled",
+  "replyStyle",
+] as const satisfies ReadonlyArray<keyof ServerSettings & keyof ServerSettingsPatch>;
+
+/** The target runs the same provider under this id, and it is turned on. */
+function canRunSelection(
+  selection: ModelSelection,
+  target: ServerSettings,
+  source: ServerSettings,
+): boolean {
+  const { instanceId } = selection;
+  return (
+    (source.providerInstances[instanceId]?.driver ?? instanceId) ===
+      (target.providerInstances[instanceId]?.driver ?? instanceId) &&
+    isModelSelectionProviderEnabled(target, selection)
+  );
+}
+
+/**
+ * The one-time copy for a newly added computer. It fills only settings that are
+ * still built-in defaults there, so it never replaces a choice made on it.
+ */
+export function newComputerSettingsPatch(
+  source: ServerSettings,
+  target: ServerSettings,
+  capabilities?: Pick<ExecutionEnvironmentCapabilities, "threadRestartContinuation">,
+): ServerSettingsPatch {
+  const keys = NEW_COMPUTER_SETTING_KEYS.filter(
+    (key) =>
+      Equal.equals(target[key], DEFAULT_SERVER_SETTINGS[key]) &&
+      !Equal.equals(source[key], DEFAULT_SERVER_SETTINGS[key]),
+  );
+  const patch = filterSharedServerPatch(Struct.pick(source, keys), capabilities, target, source);
+  const model = patch.defaultModelSelection;
+  return model && !canRunSelection(model as ModelSelection, target, source)
+    ? Struct.omit(patch, ["defaultModelSelection"])
+    : patch;
 }
 
 export function supportsSharedSettingsSync(environment: {
