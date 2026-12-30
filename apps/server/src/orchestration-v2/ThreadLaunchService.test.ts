@@ -2017,6 +2017,50 @@ it.effect.each([false, true])(
     }),
 );
 
+it.effect("starts from the last downloaded base when the fetch times out", () =>
+  Effect.gen(function* () {
+    const setupStarted = yield* Deferred.make<void>();
+    const harness = makeHarness({
+      fetchWorktreeBaseCommit: () =>
+        Effect.fail(
+          new GitCommandError({
+            operation: "GitVcsDriver.fetchRemote",
+            command: "git",
+            cwd: project.workspaceRoot,
+            detail: GitVcsDriver.GIT_COMMAND_TIMED_OUT,
+          }),
+        ),
+      git: {
+        resolveRemoteTrackingCommit: () =>
+          Effect.succeed({ commitSha: "last-known-sha", remoteRefName: "origin/main" }),
+      },
+      runSetup: () =>
+        Deferred.succeed(setupStarted, undefined).pipe(Effect.as({ status: "no-script" as const })),
+    });
+    yield* Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+      const launched = yield* launches.launch(
+        launchInput({
+          command: "command:launch:fetch-timeout",
+          thread: "thread:launch:fetch-timeout",
+          workspace: { type: "worktree", baseRef: "main", startFromOrigin: true },
+        }),
+      );
+      yield* Deferred.await(setupStarted);
+      assert.deepInclude(harness.createWorktree.mock.calls[0]?.[0], {
+        refName: "last-known-sha",
+        baseRefName: "refs/remotes/origin/main",
+      });
+      const stage = (yield* tracker.get(launched.threadId))?.stages.find(
+        ({ id }) => id === "fetch",
+      );
+      assert.equal(stage?.status, "warning");
+      assert.include(stage?.detail ?? "", "origin/main");
+    }).pipe(Effect.provide(harness.layer));
+  }),
+);
+
 it.effect("shows the fetch diagnosis when preparing a worktree from origin fails", () => {
   const detail =
     "Git could not authenticate with the remote. Check Git credentials or SSH access on the server, then retry.";

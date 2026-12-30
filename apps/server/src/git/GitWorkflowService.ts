@@ -108,6 +108,8 @@ export class GitWorkflowService extends Context.Service<
       GitCommandError
     >;
     readonly resolveWorktreeBaseRemote: GitVcsDriver.GitVcsDriver["Service"]["resolveWorktreeBaseRemote"];
+    /** The branch a new worktree starts from when nobody chose one. Never fails. */
+    readonly defaultBaseRef: (cwd: string) => Effect.Effect<string>;
     readonly fetchWorktreeBaseCommit: (input: {
       readonly cwd: string;
       readonly refName: string;
@@ -305,6 +307,19 @@ export const make = Effect.gen(function* () {
     (input: Input) =>
       ensureGit(operation, input.cwd).pipe(Effect.andThen(run(input)));
 
+  const hasCommit: GitWorkflowService["Service"]["hasCommit"] = (input) =>
+    ensureGitCommand("GitWorkflowService.hasCommit", input.cwd).pipe(
+      Effect.andThen(
+        git.execute({
+          operation: "GitWorkflowService.hasCommit",
+          cwd: input.cwd,
+          args: ["rev-parse", "--verify", `${input.refName}^{commit}`],
+          allowNonZeroExit: true,
+        }),
+      ),
+      Effect.map((result) => result.exitCode === 0),
+    );
+
   return GitWorkflowService.of({
     isRepository: (cwd) =>
       registry.detect({ cwd }).pipe(
@@ -319,18 +334,19 @@ export const make = Effect.gen(function* () {
             }),
         ),
       ),
-    hasCommit: (input) =>
-      ensureGitCommand("GitWorkflowService.hasCommit", input.cwd).pipe(
-        Effect.andThen(
-          git.execute({
-            operation: "GitWorkflowService.hasCommit",
-            cwd: input.cwd,
-            args: ["rev-parse", "--verify", `${input.refName}^{commit}`],
-            allowNonZeroExit: true,
-          }),
-        ),
-        Effect.map((result) => result.exitCode === 0),
-      ),
+    hasCommit,
+    defaultBaseRef: Effect.fn("GitWorkflowService.defaultBaseRef")(
+      function* (cwd: string) {
+        const remoteDefault = yield* git.resolveDefaultBranchName(cwd, "origin");
+        if (remoteDefault !== null) return remoteDefault;
+        // No remote default: a repository with no `main` starts from what is checked out.
+        const usesHead =
+          !(yield* hasCommit({ cwd, refName: "main" })) &&
+          (yield* hasCommit({ cwd, refName: "HEAD" }));
+        return usesHead ? "HEAD" : "main";
+      },
+      Effect.orElseSucceed(() => "main"),
+    ),
     hasRefNamed: (input) =>
       // No ref name holds a pattern character, and one here would widen the match.
       /[*?[\\]/.test(input.refName)

@@ -66,6 +66,36 @@ describe("expandIcs", () => {
     expect(expandIcs(ics, WIDE_FROM, WIDE_TO)[0]?.start).toBe(ms("2026-07-15T16:00:00Z"));
   });
 
+  it("reads an unlisted Outlook zone from the VTIMEZONE block in the file", () => {
+    // Outlook writes start dates in 1601, and the zone block can come after the events.
+    const zone = [
+      "BEGIN:VTIMEZONE",
+      "TZID:Customized Time Zone",
+      "BEGIN:STANDARD",
+      "DTSTART:16011104T020000",
+      "RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+      "TZOFFSETFROM:-0230",
+      "TZOFFSETTO:-0330",
+      "END:STANDARD",
+      "BEGIN:DAYLIGHT",
+      "DTSTART:16010311T020000",
+      "RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3",
+      "TZOFFSETFROM:-0330",
+      "TZOFFSETTO:-0230",
+      "END:DAYLIGHT",
+      "END:VTIMEZONE",
+    ].join("\r\n");
+    const at = (stamp: string) =>
+      expandIcs(
+        wrap(vevent("UID:z", `DTSTART;TZID=Customized Time Zone:${stamp}`), zone),
+        ms("2025-01-01T00:00:00Z"),
+        ms("2027-01-01T00:00:00Z"),
+      )[0]?.start;
+    expect(at("20260115T090000")).toBe(ms("2026-01-15T12:30:00Z"));
+    expect(at("20260715T090000")).toBe(ms("2026-07-15T11:30:00Z"));
+    expect(at("20261215T090000")).toBe(ms("2026-12-15T12:30:00Z"));
+  });
+
   it("reads an all-day event as local midnight with an exclusive end", () => {
     const ics = wrap(
       vevent("UID:d", "DTSTART;VALUE=DATE:20260310", "DTEND;VALUE=DATE:20260312", "SUMMARY:Trip"),
@@ -186,6 +216,23 @@ describe("expandIcs", () => {
       "01-30 02-27 03-31",
     ],
     ["day 15", "20260115", "MONTHLY;COUNT=2;BYMONTHDAY=15", "01-15 02-15"],
+    ["last day of the month", "20260131", "MONTHLY;COUNT=3;BYMONTHDAY=-1", "01-31 02-28 03-31"],
+    ["1st and 15th", "20260101", "MONTHLY;COUNT=4;BYMONTHDAY=1,15", "01-01 01-15 02-01 02-15"],
+    ["Friday the 13th", "20260213", "MONTHLY;COUNT=2;BYDAY=FR;BYMONTHDAY=13", "02-13 03-13"],
+    ["weekdays only", "20260108", "DAILY;COUNT=4;BYDAY=MO,TU,WE,TH,FR", "01-08 01-09 01-12 01-13"],
+    // Sunday Mar 1 opens a Sunday week that holds Mar 3, but it ends a Monday week.
+    [
+      "two weeks, Sunday first",
+      "20260301",
+      "WEEKLY;INTERVAL=2;COUNT=4;WKST=SU;BYDAY=SU,TU",
+      "03-01 03-03 03-15 03-17",
+    ],
+    [
+      "two weeks, Monday first",
+      "20260301",
+      "WEEKLY;INTERVAL=2;COUNT=4;WKST=MO;BYDAY=SU,TU",
+      "03-01 03-10 03-15 03-24",
+    ],
     ["fourth Thursday of a month", "20260122", "YEARLY;BYMONTH=1;BYDAY=4TH", "01-22"],
   ])("repeats on the %s", (_name, start, rule, expected) => {
     const ics = wrap(vevent("UID:n", `DTSTART:${start}T170000Z`, `RRULE:FREQ=${rule}`));

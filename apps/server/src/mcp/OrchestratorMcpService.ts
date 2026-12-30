@@ -511,10 +511,13 @@ function errorMessage(error: unknown): string {
  */
 function scheduledTaskWorkspaceStrategy(
   boundToThread: boolean,
-): ScheduledTask["workspaceStrategy"] {
+  defaultBaseRef: Effect.Effect<string>,
+): Effect.Effect<ScheduledTask["workspaceStrategy"]> {
   return boundToThread
-    ? { type: "root" }
-    : { type: "worktree", baseRef: "main", startFromOrigin: true };
+    ? Effect.succeed({ type: "root" })
+    : defaultBaseRef.pipe(
+        Effect.map((baseRef) => ({ type: "worktree", baseRef, startFromOrigin: true })),
+      );
 }
 
 /**
@@ -1263,6 +1266,8 @@ const make = Effect.gen(function* () {
   // Optional: only a server with a state folder keeps Duty state.
   const dutyConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
   const gitWorkflow = yield* Effect.serviceOption(GitWorkflowService.GitWorkflowService);
+  const defaultBaseRef = (cwd: string) =>
+    Option.isNone(gitWorkflow) ? Effect.succeed("main") : gitWorkflow.value.defaultBaseRef(cwd);
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
 
   /** The user's task cards plus the board's view of which Leonidas project each section belongs to. */
@@ -2221,7 +2226,10 @@ const make = Effect.gen(function* () {
           schedule: input.schedule,
           projectId,
           threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
-          workspaceStrategy: scheduledTaskWorkspaceStrategy(bindToCurrentThread),
+          workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(
+            bindToCurrentThread,
+            defaultBaseRef(project.workspaceRoot),
+          ),
           modelSelection,
           // Runs start while nobody watches, so a new task never inherits full access.
           runtimeMode:
@@ -2526,7 +2534,13 @@ const make = Effect.gen(function* () {
         const workspaceStrategy =
           input.bindToCurrentThread === undefined
             ? existing.workspaceStrategy
-            : scheduledTaskWorkspaceStrategy(input.bindToCurrentThread);
+            : yield* scheduledTaskWorkspaceStrategy(
+                input.bindToCurrentThread,
+                requireProject(existing.projectId).pipe(
+                  Effect.flatMap((project) => defaultBaseRef(project.workspaceRoot)),
+                  Effect.orElseSucceed(() => "main"),
+                ),
+              );
         const upsertInput: ScheduledTaskUpsertInput = {
           id: existing.id,
           title: input.title ?? existing.title,

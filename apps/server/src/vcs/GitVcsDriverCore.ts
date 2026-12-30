@@ -1062,7 +1062,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             () =>
               new GitCommandError({
                 ...gitCommandContext(commandInput),
-                detail: "Git command timed out.",
+                detail: GitVcsDriver.GIT_COMMAND_TIMED_OUT,
               }),
           ),
         ),

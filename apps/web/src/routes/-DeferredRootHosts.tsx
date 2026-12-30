@@ -32,6 +32,7 @@ import { UsageAnalyticsCoordinator } from "../components/usageAnalytics/UsageAna
 import { LimitsFocusRefresh } from "../components/usage/LimitsFocusRefresh";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { isElectron } from "../env";
+import { NewComputerSettingsCoordinator } from "../connection/newComputerSettings";
 import { FirstLaunchTour } from "../teach/FirstLaunchTour";
 import { HelpButton } from "../teach/HelpButton";
 
@@ -64,6 +65,7 @@ export function DeferredRootHosts({
       <RegenerateTitleHintDialog />
       <SnapShotCoordinator />
       <ThreadNotificationCoordinator />
+      <NewComputerSettingsCoordinator />
       <DutyTrayCoordinator />
       <MailNotificationCoordinator />
       <CacheNoticeCoordinator />

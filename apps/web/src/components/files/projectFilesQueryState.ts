@@ -17,6 +17,7 @@ import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
 import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { useEffect } from "react";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const EMPTY_PROJECT_ENTRIES_QUERY_ATOM = Atom.make(
@@ -348,6 +349,16 @@ export function confirmProjectFileQueryData(
   return true;
 }
 
+/** Saved text stays on screen when the read after the save fails. The next good read replaces it. */
+export function dropConfirmedFileAfterRead(
+  atom: ReturnType<typeof optimisticFileAtom>,
+  read: AsyncResult.AsyncResult<ProjectReadFileResult, unknown>,
+): void {
+  const confirmedAgainst = appAtomRegistry.get(atom)?.confirmedAgainst;
+  if (confirmedAgainst === undefined || confirmedAgainst === read) return;
+  if (read._tag === "Success" && !read.waiting) appAtomRegistry.set(atom, null);
+}
+
 export function resolveProjectFileQueryData(
   environmentId: EnvironmentId,
   cwd: string,
@@ -457,9 +468,13 @@ export function useProjectFileQuery(
   const refresh = () => refreshAtom();
   const readData = Option.getOrNull(AsyncResult.value(result));
   const isMissing = readData?.exists === false;
-  const optimisticResult = useAtomValue(
-    optimisticFileAtom(environmentId, cwd, relativePath ?? EMPTY_PROJECT_FILE_PATH),
+  const optimisticAtom = optimisticFileAtom(
+    environmentId,
+    cwd,
+    relativePath ?? EMPTY_PROJECT_FILE_PATH,
   );
+  const optimisticResult = useAtomValue(optimisticAtom);
+  useEffect(() => dropConfirmedFileAfterRead(optimisticAtom, result), [optimisticAtom, result]);
   const optimisticFile = relativePath === null ? null : optimisticResult;
   const cause = failureCause(result);
   const readError = isProjectReadFileError(cause) ? cause : null;

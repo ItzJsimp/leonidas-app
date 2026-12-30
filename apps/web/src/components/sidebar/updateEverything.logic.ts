@@ -194,6 +194,10 @@ export function resolveUpdateRunMachineStatus(
   return "waiting";
 }
 
+export function isServerUpdateHandedOff(state: ServerUpdateState): boolean {
+  return state.status === "running" && state.stage === "resuming";
+}
+
 export function closeFinishedUpdateRun(run: UpdateEverythingRun): UpdateEverythingRun | null {
   return run.phase === "servers" &&
     run.localVersion === null &&
@@ -204,7 +208,7 @@ export function closeFinishedUpdateRun(run: UpdateEverythingRun): UpdateEverythi
 
 export const UPDATE_SLOW_AFTER_MS = 3 * 60 * 1000;
 
-function formatUpdateElapsed(ms: number): string {
+export function formatUpdateElapsed(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return "<1m";
   if (minutes < 60) return `${minutes}m`;
@@ -278,7 +282,7 @@ export function describeUpdateCapsule(
   return { tone: "default", label: `${done} of ${machines.length} updated`, action: null };
 }
 
-const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
+export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
   providers: "updating providers",
   waiting: "waiting",
   downloading: "downloading",

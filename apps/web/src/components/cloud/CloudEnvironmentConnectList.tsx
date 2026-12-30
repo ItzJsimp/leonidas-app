@@ -24,6 +24,7 @@ import * as Option from "effect/Option";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { environmentCatalog } from "~/connection/catalog";
+import { queueNewComputerSettings } from "~/connection/newComputerSettings";
 import { cn } from "~/lib/utils";
 import { relayEnvironmentDiscovery } from "~/state/relay";
 import { useRelayEnvironmentDiscovery } from "~/state/environments";
@@ -150,6 +151,12 @@ export function CloudEnvironmentConnectRows({
       return next;
     });
     if (result._tag === "Success") {
+      if (
+        !savedById.has(environment.environmentId) &&
+        !savedWithoutRelay.has(environment.environmentId)
+      ) {
+        queueNewComputerSettings(environment.environmentId);
+      }
       toastManager.add({
         type: "success",
         title: savedWithoutRelay.has(environment.environmentId)

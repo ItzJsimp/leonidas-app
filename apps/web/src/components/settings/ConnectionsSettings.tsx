@@ -152,6 +152,7 @@ import {
   type ServerPairingLinkRecord,
 } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
+import { queueNewComputerSettings } from "~/connection/newComputerSettings";
 import { useUiStateStore } from "~/uiStateStore";
 import {
   resolveServerConfigVersionMismatch,
@@ -2595,6 +2596,7 @@ export function ConnectionsSettings() {
         return;
       }
 
+      if (!routeTarget) queueNewComputerSettings(result.value);
       setSavedBackendHost("");
       setSavedBackendPairingCode("");
       setSavedBackendSshHost("");
@@ -2680,6 +2682,7 @@ export function ConnectionsSettings() {
       return;
     }
 
+    if (!routeTarget) queueNewComputerSettings(result.value);
     setSavedBackendHost("");
     setSavedBackendPairingCode("");
     setSavedBackendSshHost("");

@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   filterSharedServerPatch,
   findSharedSettingsMismatches,
+  newComputerSettingsPatch,
   pickSharedServerSettings,
   splitSharedServerPatch,
   supportsSharedSettingsSync,
@@ -402,5 +403,62 @@ describe("findSharedSettingsMismatches", () => {
       ],
     });
     expect(mismatches).toEqual([]);
+  });
+});
+
+describe("newComputerSettingsPatch", () => {
+  const model = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus-4-6" };
+  const snoozePresets = [{ kind: "at" as const, day: "tomorrow" as const, time: "18:00" }];
+  const source = {
+    ...DEFAULT_SERVER_SETTINGS,
+    defaultModelSelection: model,
+    defaultRuntimeMode: "approval-required" as const,
+    defaultThreadEnvMode: "worktree" as const,
+    projectChatEnabled: !DEFAULT_SERVER_SETTINGS.projectChatEnabled,
+    replyStyle: "short",
+    snoozePresets,
+  };
+
+  it("copies model, reply style, snooze presets and Labs switches to an untouched computer", () => {
+    expect(newComputerSettingsPatch(source, DEFAULT_SERVER_SETTINGS)).toEqual({
+      defaultModelSelection: model,
+      defaultThreadEnvMode: "worktree",
+      projectChatEnabled: source.projectChatEnabled,
+      replyStyle: "short",
+      snoozePresets,
+    });
+  });
+
+  it("never replaces a choice already made on the new computer", () => {
+    const target = {
+      ...DEFAULT_SERVER_SETTINGS,
+      replyStyle: "detailed",
+      defaultThreadEnvMode: source.defaultThreadEnvMode,
+    };
+    const patch = newComputerSettingsPatch(source, target);
+    expect(patch).not.toHaveProperty("replyStyle");
+    expect(patch).not.toHaveProperty("defaultThreadEnvMode");
+    expect(patch).toHaveProperty("defaultModelSelection", model);
+  });
+
+  it.each(["disabled", "different-driver"] as const)(
+    "leaves the default model out when the new computer cannot run it (%s)",
+    (problem) => {
+      const target = {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: {
+          claudeAgent: {
+            driver: ProviderDriverKind.make(problem === "disabled" ? "claudeAgent" : "codex"),
+            enabled: problem !== "disabled",
+            config: {},
+          },
+        },
+      };
+      expect(newComputerSettingsPatch(source, target)).not.toHaveProperty("defaultModelSelection");
+    },
+  );
+
+  it("copies nothing from a computer that uses the built-in defaults", () => {
+    expect(newComputerSettingsPatch(DEFAULT_SERVER_SETTINGS, DEFAULT_SERVER_SETTINGS)).toEqual({});
   });
 });

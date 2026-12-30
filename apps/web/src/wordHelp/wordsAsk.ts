@@ -33,7 +33,26 @@ export function useWordsAsk() {
 }
 
 const PAGE_OPENED_AT = Date.now();
-const scannedIds = new Set<string>();
+const MAX_SCANS = 2;
+/** Scans started per reply. A scan that needs no retry goes straight to the limit. */
+const scanCounts = new Map<string, number>();
+const scanning = new Set<string>();
+
+const canScan = (id: string) => !scanning.has(id) && (scanCounts.get(id) ?? 0) < MAX_SCANS;
+
+/** Runs one scan at a time per reply. A failed scan may run one more time. */
+export async function scanOnce(
+  id: string,
+  ask: () => Promise<HelpAskResult>,
+): Promise<HelpAskResult | null> {
+  if (!canScan(id)) return null;
+  scanning.add(id);
+  scanCounts.set(id, (scanCounts.get(id) ?? 0) + 1);
+  const result = await ask();
+  if (result.status !== "failed") scanCounts.set(id, MAX_SCANS);
+  scanning.delete(id);
+  return result;
+}
 
 /**
  * True for a finished reply that changed after this page opened. Old replies never scan, so
@@ -47,7 +66,7 @@ export function isNewFinishedReply(
   return !message.streaming && Date.parse(message.updatedAt) >= openedAt;
 }
 
-/** Scans a new reply once, with a local model only, for hard words the list does not cover. Found words are cached on the device. */
+/** Scans a new reply, with a local model only, for hard words the list does not cover. Found words are cached on the device. */
 export function useWordScan(
   message: {
     readonly id: string;
@@ -60,13 +79,14 @@ export function useWordScan(
   const ask = useWordsAsk();
   const { id, text, streaming, updatedAt } = message;
   useEffect(() => {
-    if (level === null || scannedIds.has(id) || !isNewFinishedReply({ streaming, updatedAt }))
-      return;
-    scannedIds.add(id);
+    if (level === null || !canScan(id) || !isNewFinishedReply({ streaming, updatedAt })) return;
     const rest = uncoveredText(text, wordMatcherFor(level, useWordHelpStore.getState().found));
-    if (rest.length < MIN_SCAN_CHARS) return;
-    void ask({ kind: "scan", level, term: "", text: rest }).then((result) => {
-      if (result.status !== "answered" || !result.answer) return;
+    if (rest.length < MIN_SCAN_CHARS) {
+      scanCounts.set(id, MAX_SCANS);
+      return;
+    }
+    void scanOnce(id, () => ask({ kind: "scan", level, term: "", text: rest })).then((result) => {
+      if (result?.status !== "answered" || !result.answer) return;
       const { found, addFound } = useWordHelpStore.getState();
       addFound(parseFoundWords(result.answer, level, wordMatcherFor(level, found)));
     });

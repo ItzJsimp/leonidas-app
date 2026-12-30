@@ -7,13 +7,15 @@ notice.
 
 ## Update everything at once
 
-The update button at the bottom of the sidebar updates every connected machine
-in one step. It updates outdated providers, then servers that are behind, then
-the desktop app you are using. Servers move to the
-version your desktop app is installing, or to your web app's version. A
-background service stays on its current release channel. A remote desktop app
-installs the latest release from its own channel. Hover the button to see what
-it will update.
+**Update all** appears under **Settings** in the sidebar when another computer or
+an AI tool is behind. One press, and one confirmation, updates outdated
+providers, then servers that are behind. It also updates this desktop app if its
+own update has already downloaded. Servers move to the version of this app, or to
+your web app's version. A background service stays on its current release
+channel. A remote desktop app installs the latest release from its own channel.
+Hover the button to see what it will update.
+
+This desktop app on its own still updates from the **Update ready** button.
 
 While it runs, the button widens to show progress. It names a machine that is
 taking longer than usual, and offers **Retry** for a server that failed. Click

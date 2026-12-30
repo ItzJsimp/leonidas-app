@@ -93,7 +93,7 @@ export function OutputDock({
           </section>
           {next && section.kind === "summary" ? (
             <section data-next-line aria-label="What's next" className="py-3.5">
-              <h3 className="mb-2 text-2xs font-medium text-muted-foreground">What's next</h3>
+              <h3 className="mb-2 text-2xs font-medium text-muted-foreground">⏭️ What's next</h3>
               {renderMarkdown(next)}
             </section>
           ) : null}

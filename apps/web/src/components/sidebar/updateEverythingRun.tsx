@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -9,10 +10,12 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { serverEnvironment } from "~/state/server";
 import { resolveVersionMismatch } from "~/versionSkew";
+import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   closeFinishedUpdateRun,
   getUpdateEverythingToastView,
+  isServerUpdateHandedOff,
   type UpdateEverythingResult,
   type UpdateEverythingRun,
   type UpdateRunMachine,
@@ -23,7 +26,11 @@ const updateEverythingRunAtom = Atom.make<UpdateEverythingRun | null>(null).pipe
   Atom.withLabel("update-everything-run"),
 );
 
-function setUpdateEverythingRun(
+export function useUpdateEverythingRun(): UpdateEverythingRun | null {
+  return useAtomValue(updateEverythingRunAtom);
+}
+
+export function setUpdateEverythingRun(
   update: (run: UpdateEverythingRun | null) => UpdateEverythingRun | null,
 ): void {
   appAtomRegistry.update(updateEverythingRunAtom, update);
@@ -35,7 +42,7 @@ function updateRunMachines(update: (machine: UpdateRunMachine) => UpdateRunMachi
   );
 }
 
-function settleUpdateRunMachine(
+export function settleUpdateRunMachine(
   environmentId: EnvironmentId,
   failure: string | null,
   {
@@ -54,6 +61,96 @@ function settleUpdateRunMachine(
         }
       : machine,
   );
+}
+
+export function retryFailedUpdateRunServers(
+  update: (
+    target: ServerUpdateTarget,
+    options: { readonly quiet: boolean },
+  ) => Promise<ServerUpdateOutcome>,
+): void {
+  const failed = (appAtomRegistry.get(updateEverythingRunAtom)?.machines ?? []).flatMap(
+    (machine) =>
+      machine.result === "failed" && machine.server !== null
+        ? [{ target: machine.server, providerFailure: machine.providerFailure }]
+        : [],
+  );
+  const targets = failed.map(({ target }) => target);
+  const retried = new Set(targets.map((target) => target.environmentId));
+  const startedAt = Date.now();
+  updateRunMachines((machine) =>
+    retried.has(machine.environmentId)
+      ? { ...machine, result: null, failure: null, startedAt }
+      : machine,
+  );
+  for (const { target, providerFailure } of failed) {
+    void update(target, { quiet: true }).then((outcome) =>
+      settleUpdateRunMachine(
+        target.environmentId,
+        outcome.status === "updated"
+          ? providerFailure
+          : outcome.status === "failed"
+            ? outcome.message
+            : "Could not start the update",
+        { serverUpdated: outcome.status === "updated" },
+      ),
+    );
+  }
+}
+
+export function dismissSettledUpdateRunMachines(): void {
+  setUpdateEverythingRun(
+    (run) =>
+      run &&
+      closeFinishedUpdateRun({
+        ...run,
+        machines: run.machines.filter((machine) => machine.result === null),
+      }),
+  );
+}
+
+export function waitForServerUpdateHandoff(
+  environmentId: EnvironmentId,
+  finished: Promise<unknown>,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      queueMicrotask(() => unsubscribe());
+      resolve();
+    };
+    const unsubscribe = appAtomRegistry.subscribe(
+      serverEnvironment.updateStateAtom(environmentId),
+      (state) => {
+        if (isServerUpdateHandedOff(state)) finish();
+      },
+      { immediate: true },
+    );
+    void finished.then(finish, finish);
+  });
+}
+
+let decideRestart: ((restart: boolean) => void) | null = null;
+
+export function waitForUpdateRestart(delayMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const decide = (restart: boolean) => {
+      clearTimeout(timer);
+      decideRestart = null;
+      resolve(restart);
+    };
+    const timer = setTimeout(() => decide(true), delayMs);
+    decideRestart = decide;
+    setUpdateEverythingRun(
+      (run) => run && { ...run, phase: "countdown", restartAt: Date.now() + delayMs },
+    );
+  });
+}
+
+export function postponeUpdateRestart(): void {
+  decideRestart?.(false);
 }
 
 const SAVED_RESULT_KEY = "t3code:update-everything-result:v1";
@@ -79,6 +176,47 @@ const SavedResult = Schema.Struct({
 });
 const decodeSavedResult = Schema.decodeUnknownOption(Schema.fromJsonString(SavedResult));
 
+export function saveUpdateEverythingResult(result: UpdateEverythingResult): void {
+  const run = appAtomRegistry.get(updateEverythingRunAtom);
+  const handedOff = (run?.machines ?? []).flatMap((machine): HandedOffServer[] => {
+    if (machine.result !== null) return [];
+    const state = appAtomRegistry.get(serverEnvironment.updateStateAtom(machine.environmentId));
+    // A desktop-managed server installs its own feed's version, which only its
+    // update state knows.
+    const targetVersion =
+      machine.handedOffVersion ??
+      (state.status === "running" ? state.targetVersion : machine.server?.targetVersion);
+    if (targetVersion === undefined) return [];
+    return [
+      {
+        environmentId: machine.environmentId,
+        label: machine.label,
+        targetVersion,
+        startedAt: machine.startedAt,
+      },
+    ];
+  });
+  try {
+    window.localStorage.setItem(
+      SAVED_RESULT_KEY,
+      JSON.stringify({
+        savedAt: Date.now(),
+        localVersion: result.localVersion,
+        updatedServers: result.updatedServers,
+        updatedProviders: result.updatedProviders,
+        failures: result.failures,
+        handedOff,
+      } satisfies typeof SavedResult.Type),
+    );
+  } catch {}
+}
+
+export function clearSavedUpdateEverythingResult(): void {
+  try {
+    window.localStorage.removeItem(SAVED_RESULT_KEY);
+  } catch {}
+}
+
 function takeSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
   try {
     const raw = window.localStorage.getItem(SAVED_RESULT_KEY);
@@ -95,7 +233,7 @@ function takeSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
   }
 }
 
-function showUpdateEverythingResult(result: UpdateEverythingResult): void {
+export function showUpdateEverythingResult(result: UpdateEverythingResult): void {
   const view = getUpdateEverythingToastView(result, APP_VERSION);
   if (!view) return;
   toastManager.add(

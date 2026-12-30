@@ -1,5 +1,6 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
 import * as RestartPauseService from "#server/orchestration-v2/RestartPauseService.ts";
 import { runReleaseControl } from "#server/releaseStatus/releaseControl.ts";
@@ -12,6 +13,9 @@ import { ActionToolkit } from "./tools.ts";
 const failure = (code: "invalid_request" | "orchestration_error", message: string) =>
   new OrchestratorMcpFailure({ code, message });
 
+/** An add reads the whole dictionary and writes it back, so adds run one at a time. */
+const dictionaryWrites = Semaphore.makeUnsafe(1);
+
 export const layer = McpToolAccess.toLayer(ActionToolkit, {
   leo_scribe_dictionary_add: McpToolAccess.writes(({ heard, meant }) =>
     Effect.gen(function* () {
@@ -22,14 +26,13 @@ export const layer = McpToolAccess.toLayer(ActionToolkit, {
       const result = addReplacement(dictionary, heard, meant);
       if (result.status === "invalid") return yield* failure("invalid_request", result.message);
       if (result.status === "exists") return { added: false, correct: result.correct };
-      // shortcut: read then write, so two adds at the same moment can lose one. Use an engine append call if that matters.
       yield* engine.putDictionary(result.dictionary).pipe(Effect.mapError(unavailable));
       yield* Effect.logInfo("leo_scribe_dictionary_add", {
         heard: heard.trim(),
         meant: meant.trim(),
       });
       return { added: true, correct: meant.trim() };
-    }),
+    }).pipe(dictionaryWrites.withPermits(1)),
   ),
   leo_release_control: McpToolAccess.writes(({ action }) =>
     Effect.tryPromise({

@@ -38,6 +38,7 @@ import {
 } from "@t3tools/shared/git";
 
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -394,28 +395,55 @@ const make = Effect.gen(function* () {
         }
         let startRef = input.workspaceStrategy.baseRef;
         let baseRefName = input.workspaceStrategy.baseRef;
-        const shouldFetch =
-          input.workspaceStrategy.startFromOrigin === true &&
-          (yield* git
-            .resolveWorktreeBaseRemote({
-              cwd: project.workspaceRoot,
-              refName: input.workspaceStrategy.baseRef,
-            })
-            .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))) !== null;
+        const baseRemote =
+          input.workspaceStrategy.startFromOrigin === true
+            ? yield* git
+                .resolveWorktreeBaseRemote({
+                  cwd: project.workspaceRoot,
+                  refName: input.workspaceStrategy.baseRef,
+                })
+                .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))
+            : null;
+        const shouldFetch = baseRemote !== null;
         yield* setupTracker.stageStatus(threadId, "fetch", shouldFetch ? "running" : "skipped");
         if (shouldFetch) {
+          let timedOut = false;
           const remoteBase = yield* git
             .fetchWorktreeBaseCommit({
               cwd: project.workspaceRoot,
               refName: input.workspaceStrategy.baseRef,
             })
-            .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)));
+            .pipe(
+              // A slow network must not stop the chat: the last downloaded copy is a good start.
+              Effect.catchIf(
+                (error) => error.detail === GitVcsDriver.GIT_COMMAND_TIMED_OUT,
+                (error) =>
+                  git
+                    .resolveRemoteTrackingCommit({
+                      cwd: project.workspaceRoot,
+                      refName: `${baseRemote.remoteName}/${baseRemote.branchName}`,
+                      fallbackRemoteName: baseRemote.remoteName,
+                    })
+                    .pipe(
+                      Effect.tap(() => Effect.sync(() => (timedOut = true))),
+                      Effect.mapError(() => error),
+                    ),
+              ),
+              Effect.mapError(mapError(input, "provision-worktree", threadId)),
+            );
           if (remoteBase !== null) {
             startRef = remoteBase.commitSha;
             baseRefName = `refs/remotes/${remoteBase.remoteRefName}`;
           }
+          yield* timedOut
+            ? setupTracker.stageStatus(
+                threadId,
+                "fetch",
+                "warning",
+                `The download timed out. This chat starts from the last copy of ${remoteBase?.remoteRefName}.`,
+              )
+            : setupTracker.stageStatus(threadId, "fetch", "done");
         }
-        if (shouldFetch) yield* setupTracker.stageStatus(threadId, "fetch", "done");
         if (
           branch !== null &&
           isTemporaryWorktreeBranch(branch) &&

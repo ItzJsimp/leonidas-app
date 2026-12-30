@@ -56,6 +56,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { buildUnavailableProviderSnapshot } from "../provider/unavailableProviderSnapshot.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { spawnGateServices } from "./spawnGate.test-fixtures.ts";
@@ -3063,6 +3064,33 @@ describe("OrchestratorMcpService provider resolution", () => {
           },
         );
         assert.equal(inputs[0]?.runtimeMode, saved);
+      }),
+    );
+
+    it.effect("starts a new task from the default branch of its project", () =>
+      Effect.gen(function* () {
+        const inputs: Array<ScheduledTaskUpsertInput> = [];
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            service([task({})], null, yield* Ref.make(0), inputs).pipe(
+              Layer.provide(
+                Layer.mock(GitWorkflowService.GitWorkflowService)({
+                  defaultBaseRef: () => Effect.succeed("develop"),
+                }),
+              ),
+            ),
+          ),
+        );
+        yield* mcp.scheduleTask(supervisedClient, {
+          projectId,
+          prompt: "Check the build",
+          schedule: { type: "interval", everyMs: 60_000 },
+        });
+        assert.deepEqual(inputs[0]?.workspaceStrategy, {
+          type: "worktree",
+          baseRef: "develop",
+          startFromOrigin: true,
+        });
       }),
     );
 

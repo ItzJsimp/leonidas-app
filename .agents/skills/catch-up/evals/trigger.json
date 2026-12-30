@@ -1,6 +1,10 @@
 {
   "queries": [
     {
+      "query": "ketchup me on this thread",
+      "should_trigger": true
+    },
+    {
       "query": "catch up",
       "should_trigger": true
     },

@@ -46,7 +46,9 @@ const apiModels = {
   ],
 };
 
-const setup = (options: { key?: string | null; cost?: number; status?: number } = {}) => {
+const setup = (
+  options: { key?: string | null; cost?: number; status?: number; image?: object } = {},
+) => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "or-"));
   const ledger = createSpendLedger({ file: NodePath.join(dir, "spend.json") });
   const posts: Array<{ headers: Record<string, string>; body: Record<string, unknown> }> = [];
@@ -72,7 +74,7 @@ const setup = (options: { key?: string | null; cost?: number; status?: number } 
       if (options.status && options.status !== 200)
         return Response.json({ error: { message: "nope" } }, { status: options.status });
       return Response.json({
-        data: [{ b64_json: PNG_B64, media_type: "image/png" }],
+        data: [options.image ?? { b64_json: PNG_B64, media_type: "image/png" }],
         usage: { cost: options.cost ?? 0.03 },
       });
     }
@@ -146,6 +148,15 @@ describe("OpenRouter source", () => {
     });
     expect(image).toMatchObject({ sourceId: "openrouter", costUsd: 0.031, mimeType: "image/png" });
     expect(image.settings).toMatchObject({ width: 1, height: 1, aspectRatio: "16:9" });
+    expect(ledger.state(true).day.spentUsd).toBeCloseTo(0.031);
+  });
+
+  it.each([
+    ["a failed download", { url: "https://cdn.test/gone.png" }],
+    ["a wrong format", { b64_json: Buffer.from("not a png").toString("base64") }],
+  ])("counts a paid image after %s", async (_name, image) => {
+    const { source, ledger } = setup({ cost: 0.031, image });
+    await expect(source.generate(request)).rejects.toThrow();
     expect(ledger.state(true).day.spentUsd).toBeCloseTo(0.031);
   });
 

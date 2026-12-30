@@ -38,10 +38,13 @@ const server = McpHttpServer.toolkitRegistration(ActionToolkit, layer).pipe(
       Layer.succeed(LocalModelsService.LocalModelsService, models as never),
       Layer.mock(RestartPauseService.RestartPauseService)({}),
       Layer.succeed(ScribeEngine.ScribeEngine, {
-        getDictionary: Effect.succeed({ replacements: [] }),
+        getDictionary: Effect.sync(() => savedDictionary),
         putDictionary: (dictionary: unknown) =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
+            // A real save takes time, so a second add can start before it ends.
+            yield* Effect.yieldNow;
             dictionaryWrites.push(dictionary);
+            savedDictionary = dictionary;
             return dictionary;
           }),
       } as never),
@@ -74,6 +77,7 @@ const fullAccessClient: McpInvocationContext.McpInvocationScope = {
 };
 
 const dictionaryWrites: unknown[] = [];
+let savedDictionary: unknown = { replacements: [] };
 const callDictionaryAdd = (heard: string, meant: string) =>
   McpServer.McpServer.pipe(
     Effect.flatMap((mcp) =>
@@ -141,6 +145,20 @@ describe("leo_scribe_dictionary_add", () => {
         expect(result.isError).toBe(false);
         expect(dictionaryWrites).toHaveLength(1);
         expect(JSON.stringify(logged)).toContain("leo_scribe_dictionary_add");
+      }),
+    );
+
+    it.effect("keeps both words when two adds run at the same moment", () =>
+      Effect.gen(function* () {
+        savedDictionary = { replacements: [] };
+        yield* Effect.all(
+          [callDictionaryAdd("cloud code", "Claude Code"), callDictionaryAdd("jay son", "JSON")],
+          {
+            concurrency: 2,
+          },
+        );
+        expect(JSON.stringify(savedDictionary)).toContain("Claude Code");
+        expect(JSON.stringify(savedDictionary)).toContain("JSON");
       }),
     );
   });
