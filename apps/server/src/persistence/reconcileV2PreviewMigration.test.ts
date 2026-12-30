@@ -57,6 +57,7 @@ describe("V2 preview upgrade", () => {
         [75, "ProjectionProjectsSharedFolder"],
         [76, "ScheduledTaskFailures"],
         [77, "ThreadBlockCopies"],
+        [78, "ScheduledTaskThreads"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);
@@ -157,6 +158,7 @@ describe("V2 preview upgrade", () => {
         [75, "ProjectionProjectsSharedFolder"],
         [76, "ScheduledTaskFailures"],
         [77, "ThreadBlockCopies"],
+        [78, "ScheduledTaskThreads"],
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

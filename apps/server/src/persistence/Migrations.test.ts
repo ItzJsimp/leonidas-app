@@ -140,6 +140,7 @@ describe("runMigrations", () => {
         [75, "ProjectionProjectsSharedFolder"],
         [76, "ScheduledTaskFailures"],
         [77, "ThreadBlockCopies"],
+        [78, "ScheduledTaskThreads"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
       const created = yield* sql<{ readonly name: string }>`
